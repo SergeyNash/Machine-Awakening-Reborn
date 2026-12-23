@@ -132,25 +132,74 @@ var light: Texture2D
 var section := 0
 var extra := 0
 var marks := [593,1032,1420]
-const ROOMS = ["Пусковая","Шлюзы","Перекрёсток"]
+var camera_y := 0.0
+var ride := 0.0
+var raised := false
+var lift_y := 262.0
+
+func deck(x:float)->float:
+	if not section:
+		return 0
+	if x>=1600 and x<1800:
+		return lift_y-262
+	if x>=1800 and x<3300 or x>=5250 and x<6750:
+		return -208
+	for start in [3300,6750]:
+		if x>=start and x<start+450:
+			return -156+52*floorf((x-start)/150)
+	if x>=4860 and x<5250:
+		return -52-52*floorf((x-4860)/130)
+	return 0
 
 func layout():
-	if section==0:
+	if not section:
 		return
-	var route = [[686,6],[1060,2],[1480,4]] if section==1 else [[686,1],[1030,1],[1390,6],[1740,3],[2140,7]]
-	extra = route.back()[0]-1140
+	extra = 6300
 	GATES = []
-	LEDGES = [Rect2(0,262,686,110)]
-	marks = [593]
-	for i in route.size():
-		var a = route[i][0]+SPAN
-		var b = route[i+1][0] if i+1<route.size() else 1900+extra
-		GATES.append(Vector2(route[i][0],route[i][1]))
-		LEDGES.append(Rect2(a,262,b-a,110))
-		marks.append(a+48)
-	for r in [Rect2(1480,211,122,16),Rect2(1630,161,96,16),Rect2(1740,216,150,16)]:
-		r.position.x += extra
-		LEDGES.append(r)
+	LEDGES = []
+	marks = [593,1032,1420,1890,2320,2720,3120,3840,4300,4700,5330,5780,6180,6580,7280,7720]
+	var start := 0
+	for pair in [[686,3],[1140,7],[1800,-1],[2040,6],[2440,2],[2840,4],[3300,-1],[3450,-1],[3600,-1],[3750,-1],[4020,1],[4420,1],[4860,-1],[4990,-1],[5120,-1],[5250,-1],[5500,6],[5900,3],[6300,7],[6750,-1],[6900,-1],[7050,-1],[7200,-1],[7440,2],[8200,-1]]:
+		LEDGES.append(Rect2(start,262+deck(start),pair[0]-start,110))
+		start = pair[0]
+		if pair[1]>=0:
+			GATES.append(Vector2(start,pair[1]))
+			start += SPAN
+	LEDGES.append_array([Rect2(1600,54,200,16),Rect2(7780,211,122,16),Rect2(7930,161,96,16),Rect2(8040,216,150,16)])
+
+func follow_height(dt):
+	var target := clampf(bot.position.y-247,-208,0) if ride>0 else deck(bot.position.x)
+	camera_y = lerpf(camera_y,target,1-exp(-9*dt))
+
+func shaft_ride(dt)->bool:
+	if not section or raised:
+		return false
+	if ride==0 and (bot.position.x<1690 or not bot.is_on_floor()):
+		bot.position.x = minf(bot.position.x,1740)
+		return false
+	ride = minf(1,ride+dt/2.2)
+	lift_y = 262-208*smoothstep(0,1,ride)
+	bot.position = Vector2(1690,lift_y-15)
+	bot.velocity = Vector2.ZERO
+	jump = 0
+	if ride>=1:
+		raised = true
+		ride = 0
+	return true
+
+func shaft_art():
+	for x in [1610,1760]:
+		beam(x,-184,12,480,"223b52")
+		for n in 16:
+			lamp(x+1,-176+n*29,10,MINT if -176+n*29>=lift_y else GOLD)
+	var y := lift_y
+	alloy(1600,y,180,18)
+	box(1600,y,180,3,MINT)
+	for x in [1610,1760]:
+		chrome(x,y-42,10,42)
+		glow(x,y-44,24,MINT)
+	plate(Rect2(1630,y-102,120,28),INK,MINT)
+	centered(1630,y-83,120,"ЯРУС  02" if raised else "ЛИФТ   ↑",14,MINT)
 
 func _ready():
 	layout()
@@ -177,11 +226,11 @@ func _ready():
 		var floor_body := StaticBody2D.new()
 		add_child(floor_body)
 		floor_body.position = rect.get_center()
-		shape(floor_body,rect.size,true)
+		shape(floor_body,rect.size,not (section and rect.position.x>=4860 and rect.position.x<=5250))
 	for gate in GATES:
 		var bridge := StaticBody2D.new()
 		add_child(bridge)
-		bridge.position = Vector2(gate.x+SPAN/2,270)
+		bridge.position = Vector2(gate.x+SPAN/2,270+deck(gate.x))
 		shape(bridge,Vector2(SPAN,16),true)
 		bridges.append(bridge)
 	add_child(bot)
@@ -337,6 +386,10 @@ func _physics_process(dt):
 	var last = update_press()
 	if panel:
 		return
+	if section:
+		follow_height(dt)
+		if cooldown<=0 and shaft_ride(dt):
+			return
 	if cooldown>0:
 		cooldown -= dt
 		if cooldown<0.46:
@@ -367,21 +420,20 @@ func _physics_process(dt):
 		if impact>120:
 			land = 0.16
 			puff(0,clampf(impact/350.0,0.5,1.4))
-	if bot.position.y>333:
+	if bot.position.y>333+deck(bot.position.x):
 		falls += 1
 		deaths += 1
 		failure(true)
 		held.clear()
 		jump = 0
 		grace = 0
-		bot.position = Vector2(checkpoint,247)
+		bot.position = Vector2(checkpoint,247+deck(checkpoint))
 		bot.velocity = Vector2.ZERO
 		return
 	if bot.is_on_floor() and passed:
-		for i in range(GATES.size()-1,-1,-1):
-			if bot.position.x>=GATES[i].x+SPAN+28:
-				checkpoint = marks[i+1]
-				break
+		for mark in marks:
+			if bot.position.x>=mark-16 and absf(bot.position.y-247-deck(mark))<3:
+				checkpoint = maxf(checkpoint,mark)
 	resist(old_x,last)
 	if bot.is_on_floor() and absf(bot.velocity.x)>3:
 		run_pixels += absf(bot.position.x-old_x)
@@ -391,7 +443,7 @@ func _physics_process(dt):
 	else:
 		idle_time = 0
 	if passed:
-		bot.position.x = maxf(RIGHT+9,bot.position.x)
+		bot.position.x = maxf(1609 if raised else RIGHT+9,bot.position.x)
 	bot.position.x = clampf(bot.position.x,12,1880+extra)
 	var w := get_viewport_rect().size.x
 	scroll = lerpf(scroll,clampf(bot.position.x-w*0.39,0,maxf(0,1900+extra-w)),1-exp(-8*dt))
@@ -411,13 +463,20 @@ func _draw():
 	var y0 := roundf((s.y-360)/2)
 	box(0,0,s.x,s.y,"041323")
 	skyline(s,y0)
+	y0 -= roundf(camera_y)
 	draw_set_transform(Vector2(s.x*0.5-308,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
 	view_start = (308-s.x/2)/0.75 if panel else scroll
 	view_end = view_start+s.x/(0.75 if panel else 1.0)
 	gantry()
 	for gate in GATES:
 		if onscreen(gate.x-30,gate.x+SPAN+30):
+			if section and not panel:
+				draw_set_transform(Vector2(-roundf(scroll),y0+deck(gate.x)))
 			bridge_art(gate)
+	if section and not panel:
+		draw_set_transform(Vector2(-roundf(scroll),y0))
+		if onscreen(1590,1800):
+			shaft_art()
 	mist(266,240)
 	mist(552,240)
 	mist(1002,264)
@@ -426,12 +485,14 @@ func _draw():
 		machine()
 	if passed:
 		for i in range(600,1800+extra,120):
-			box(i,52,52,5,"74ffe3")
+			box(i,52+deck(i),52,5,"74ffe3")
 	if onscreen(1460+extra,1890+extra) and not panel:
 		draw_set_transform(Vector2(extra-roundf(scroll),y0))
 		exit_art()
 		draw_set_transform(Vector2(-roundf(scroll),y0))
 	for r in LEDGES:
+		if section and r.position.x==1600:
+			continue
 		if not onscreen(r.position.x-46,r.end.x+46):
 			continue
 		var x = r.position.x
@@ -449,7 +510,15 @@ func _draw():
 				continue
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
 	for i in marks.size():
+		if section and not panel:
+			draw_set_transform(Vector2(-roundf(scroll),y0+deck(marks[i])))
 		milestone(marks[i],i+1)
+	if section and not panel:
+		draw_set_transform(Vector2(-roundf(scroll),y0))
+	if section and not panel and onscreen(4750,5400):
+		for step in 4:
+			var a := Vector2(4878+step*130,182-52*step+sin(elapsed*4)*3)
+			draw_polyline(PackedVector2Array([a+Vector2(-7,4),a+Vector2(0,-3),a+Vector2(7,4)]),Color(MINT),3)
 	if cooldown<0.24:
 		shadows()
 	particles()
@@ -576,6 +645,8 @@ func gantry():
 			box(x,y-h,length+2,2,"ee9337")
 			box(x,y-h,length+2,1,"fff0a5")
 	for x in [2,637,1078,1417,1818]:
+		if section and x>1600:
+			continue
 		if not onscreen(x-50,x+80):
 			continue
 		box(x-3,0,42,110,"081122")
@@ -588,6 +659,8 @@ func gantry():
 	for j in GATES.size()+1:
 		var x := 694+j*449 if not section else int(GATES[j].x)+8 if j<GATES.size() else 1592+extra
 		if not onscreen(x-60,x+235):
+			continue
+		if section and deck(x)<0:
 			continue
 		draw_polyline(PackedVector2Array([Vector2(x-54,0),Vector2(x-54,66),Vector2(x-26,92),Vector2(x+194,92),Vector2(x+228,58),Vector2(x+228,0)]),Color("031020"),12)
 		for i in 6:
@@ -608,7 +681,7 @@ func shadows():
 		var ink := Color(1,0.39+0.27*pulse,0.09,0.16+d*0.49)
 		draw_texture_rect(light,Rect2(x-9,248,34,32+19*d),false,ink)
 		draw_rect(Rect2(x,262,13,2),ink)
-	var floor_y := 262.0
+	var floor_y := 262.0+deck(bot.position.x)
 	for r in LEDGES:
 		if bot.position.x>=r.position.x and bot.position.x<=r.end.x and bot.position.y+13<=r.position.y:
 			floor_y = minf(floor_y,r.position.y)
@@ -623,12 +696,12 @@ func skyline(s,y0):
 	draw_set_transform(Vector2(-offset,y0))
 	for i in range(ceili((s.x+offset)/w)):
 		draw_texture_rect(hall,Rect2(i*w+(w if i%2 else 0),-26,-w if i%2 else w,412),false)
-	box(0,-26,s.x+offset,420,["04112749","37185466","6c29175c"][section])
+	box(0,-26,s.x+offset,420,Color("04112749").lerp(Color("37185466"),-camera_y/208))
 	if fx:
 		for i in 3:
 			shaft(185+i*370,0,64+sin(elapsed*0.36)*9,265,50,Color("3efff908"))
 	var drift := roundf(scroll*0.59)
-	for j in 3:
+	for j in 9:
 		var hub := Vector2(82+690*j-drift,151+y0)
 		if hub.x>s.x+132 or hub.x< -132:
 			continue
@@ -970,7 +1043,7 @@ func hud(s,y0):
 	for i in 3:
 		box(inset+6+i*8,15,3,4,MINT)
 	box(inset+8,23,14,2,MINT)
-	label(inset+39,19,"РЕМЦЕХ  0"+str(section+1),12)
+	label(inset+39,19,"РЕМЦЕХ",12)
 	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
 	if not fx:
 		label(inset+90,33,"ЭКО",10)
@@ -1159,9 +1232,17 @@ func finish():
 func zone() -> String:
 	if not passed:
 		return "ПРЕСС"
+	if section:
+		var x := bot.position.x
+		if x>=1450 and x<1820: return "ЛИФТ"
+		if x>=1820 and x<3300: return "ГАЛЕРЕЯ"
+		if x>=3300 and x<3750 or x>=6750 and x<7200: return "СПУСК"
+		if x>=3750 and x<4800: return "ТОННЕЛЬ"
+		if x>=4800 and x<5250: return "ПОДЪЁМ"
+		if x>=5250 and x<6750: return "МОСТ"
 	for i in GATES.size():
 		if bot.position.x<GATES[i].x+SPAN:
-			return "ЛЮК  0"+str(i+1)
+			return "ЛЮК  %02d" % (i+1)
 	return "ВЫХОД"
 
 func exit_art():
@@ -1207,7 +1288,7 @@ func milestone(x:int,n:int):
 		tick_icon(Vector2(x,217),col)
 		glow(x,217,27,"43ffe088")
 	else:
-		centered(x-14,221,28,"0"+str(n),11,col)
+		centered(x-14,221,28,"%02d" % n,11,col)
 	lamp(x-8,258,16,col)
 
 func result_hud(s:Vector2):
@@ -1217,7 +1298,7 @@ func result_hud(s:Vector2):
 	plate(Rect2(x,y,388,248),"031827fa","4bc9cb",16)
 	slash(x+20,y+20,5)
 	slash(x+338,y+20,5)
-	centered(x,y+29,388,"0"+str(section+1)+"    /    "+ROOMS[section].to_upper(),12,MINT)
+	centered(x,y+29,388,"Р Е М Ц Е Х",12,MINT)
 	centered(x,y+61,388,"Питание восстановлено",23,"ecffff")
 	for i in 8:
 		var on := (active & (1<<i))!=0
@@ -1229,4 +1310,4 @@ func result_hud(s:Vector2):
 		centered(left,y+149,120,[time_label(play_time),str(deaths+1),str(falls)][i],17,"e3ffff")
 	centered(x,y+176,388,("Новый рекорд" if new_record else "Лучшее время") + "   " + time_label(best_time),13,MINT)
 	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
-	centered(x+84,y+217,220,"Карта Ремцеха",15,INK)
+	centered(x+84,y+217,220,"Карта башни",15,INK)

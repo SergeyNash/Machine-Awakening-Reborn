@@ -3,6 +3,10 @@ extends "res://main.gd"
 const WORLDS = ["Ремцех","Реактор","Литейная","Разгон","Приливы","Призма","Всплеск","Ядро"]
 var screen := "home"
 var cleared := 0
+var saved_mask := 7
+var saved_time := 0.0
+var saved_deaths := 0
+var saved_falls := 0
 var suspended := false
 var notice := ""
 var progress_path := "user://tower.cfg"
@@ -11,8 +15,8 @@ var actions := {}
 var switching := false
 
 func _ready():
-	if section:
-		record_path = "user://room%d.cfg" % section
+	section = 1
+	record_path = "user://workshop60.cfg"
 	super._ready()
 	var cfg := ConfigFile.new()
 	if cfg.load(options_path)==OK:
@@ -21,22 +25,54 @@ func _ready():
 	if screen=="home":
 		read_progress()
 	else:
+		if cleared>0 and cleared<=marks.size():
+			checkpoint = marks[cleared-1]
+			passed = true
+			raised = checkpoint>=1800
+			lift_y = 54 if raised else 262
+			camera_y = deck(checkpoint)
+			bot.position = Vector2(checkpoint,247+camera_y)
+			scroll = clampf(checkpoint-get_viewport_rect().size.x*0.39,0,maxf(0,8200-get_viewport_rect().size.x))
+			active = saved_mask
+			draft = active
+			music.change(active)
+			play_time = saved_time
+			deaths = saved_deaths
+			falls = saved_falls
 		music.resume_music()
+
+func percent():
+	return 100 if cleared>marks.size() else floori(100.0*cleared/(marks.size()+1))
 
 func read_progress():
 	var cfg := ConfigFile.new()
 	if not FileAccess.file_exists(progress_path):
 		return
-	if cfg.load(progress_path)==OK and str(cfg.get_value("tower","version",0))=="1":
+	if cfg.load(progress_path)==OK:
 		var n = cfg.get_value("tower","cleared",-1)
-		if typeof(n)==TYPE_INT and n>=0 and n<=ROOMS.size():
-			cleared = n
-			return
+		var version = cfg.get_value("tower","version",0)
+		if typeof(n)==TYPE_INT and n>=0:
+			if str(version)=="1" and n<=3:
+				cleared = [0,3,8,11][n]
+				return
+			if str(version)=="2" and n<=marks.size()+1:
+				var mask = cfg.get_value("tower","pattern",7)
+				if typeof(mask)==TYPE_INT and mask>0 and mask<=255 and count_bits(mask)==3:
+					saved_mask = mask
+					cleared = n
+					saved_time = clampf(str(cfg.get_value("tower","time",0)).to_float(),0,1e7)
+					saved_deaths = maxi(0,str(cfg.get_value("tower","deaths",0)).to_int())
+					saved_falls = maxi(0,str(cfg.get_value("tower","falls",0)).to_int())
+					return
 	notice = "Сохранение не читается. Доступна новая игра."
 
 func save_progress():
 	var cfg := ConfigFile.new()
-	cfg.set_value("tower","version",1)
+	cfg.set_value("tower","version",2)
+	cfg.set_value("tower","pattern",active if active else 7)
+	cfg.set_value("tower","time",play_time)
+	cfg.set_value("tower","deaths",deaths)
+	cfg.set_value("tower","falls",falls)
 	cfg.set_value("tower","cleared",cleared)
 	if cfg.save(progress_path)!=OK:
 		notice = "Прогресс доступен только до закрытия игры."
@@ -52,24 +88,33 @@ func save_options():
 
 func finish():
 	super.finish()
-	cleared = maxi(cleared,section+1)
+	cleared = marks.size()+1
 	save_progress()
 
 func _physics_process(dt):
 	if screen=="":
 		super._physics_process(dt)
+		if passed and not won and not stopped:
+			var current := marks.find(int(checkpoint))+1
+			if current>cleared:
+				cleared = current
+				save_progress()
 
 func show_page(page):
 	screen = page
 	actions.clear()
 	queue_redraw()
 
-func play_room(i):
-	if switching or i>cleared or i<0 or i>=ROOMS.size():
+func play_world():
+	if switching:
 		return
 	switching = true
 	var next = load("res://campaign.tscn").instantiate()
-	next.section = i
+	next.progress_path = progress_path
+	next.saved_mask = saved_mask
+	next.saved_time = saved_time
+	next.saved_deaths = saved_deaths
+	next.saved_falls = saved_falls
 	next.screen = ""
 	next.cleared = cleared
 	next.notice = notice
@@ -79,7 +124,11 @@ func play_room(i):
 
 func select_action(key):
 	match key:
-		"floor": show_page("local")
+		"floor","play":
+			if suspended:
+				select_action("resume")
+			else:
+				play_world()
 		"new":
 			if cleared>0:
 				show_page("confirm")
@@ -87,6 +136,13 @@ func select_action(key):
 				select_action("reset")
 		"reset":
 			cleared = 0
+			saved_time = 0
+			saved_deaths = 0
+			saved_falls = 0
+			play_time = 0
+			active = 0
+			deaths = 0
+			falls = 0
 			save_progress()
 			show_page("intro")
 		"resume":
@@ -94,11 +150,9 @@ func select_action(key):
 			stopped = false
 			music.resume_music()
 			show_page("")
-		"local","tower","home":
+		"tower","home":
 			show_page(key)
-		_:
-			if key is int:
-				play_room(key)
+
 
 func touch(id,pos,down):
 	if switching:
@@ -111,12 +165,14 @@ func touch(id,pos,down):
 					return
 		return
 	if down and won and Time.get_ticks_msec()-finished_at>450:
-		show_page("local")
+		won = false
+		stopped = true
+		show_page("tower")
 		return
 	if down and not won and not stopped and not panel and pos.x<inset+120 and pos.y<44:
 		pause_game()
 		suspended = true
-		show_page("local")
+		show_page("tower")
 		return
 	var before = [fx,music.diagnostics]
 	super.touch(id,pos,down)
@@ -130,8 +186,7 @@ func _input(e):
 				select_action("resume" if suspended else "home")
 			elif e.keycode in [KEY_ENTER,KEY_SPACE] and actions.size():
 				select_action(actions.keys()[0])
-			elif e.keycode in [KEY_1,KEY_2,KEY_3] and screen=="local":
-				play_room(e.keycode-KEY_1)
+
 			return
 		if e.keycode==KEY_M and not stopped and not won and not panel:
 			touch(-1,Vector2(inset+20,24),true)
@@ -162,14 +217,14 @@ func _draw():
 		"home":
 			centered(x,y+68,600,"П Р О Б У Ж Д Е Н И Е",19,MINT)
 			centered(x,y+119,600,"МАШИНЫ",48,"ecffff")
-			centered(x,y+145,600,"Р Е М Ц Е Х     /     %d ИЗ %d" % [cleared,ROOMS.size()],12,GOLD)
+			centered(x,y+145,600,"Р Е М Ц Е Х     /     %d%%" % percent(),12,GOLD)
 			if cleared:
-				action("local",x+170,y+167,260,"Продолжить",true)
+				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+170,y+(219 if cleared else 167),260,"Новая игра",not cleared)
 			action("tower",x+170,y+(271 if cleared else 219),260,"Карта башни")
 		"confirm":
 			centered(x,y+116,600,"Начать заново?",24,ICE)
-			centered(x,y+155,600,"Секции закроются. Рекорды и настройки останутся.",15,"ffffff")
+			centered(x,y+155,600,"Маршрут сбросится. Рекорд и настройки останутся.",15,"ffffff")
 			action("home",x+70,y+211,220,"Отмена")
 			action("reset",x+310,y+211,220,"Начать заново",true)
 		"intro":
@@ -181,10 +236,11 @@ func _draw():
 		"tower":
 			centered(x,y+78,255,"БАШНЯ",28,ICE)
 			centered(x,y+109,255,"М И Р    0 1   /   0 8",12,GOLD)
-			centered(x,y+149,255,"Открыт Ремцех",16,MINT)
+			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
 			centered(x,y+173,255,"Остальные миры в разработке",12,ICE)
-			action("local",x+23,y+211,210,"В Ремцех",true)
-			action("resume" if suspended else "home",x+23,y+267,210,"Вернуться" if suspended else "Меню")
+			action("play",x+23,y+211,210,"Вернуться" if suspended else "В Ремцех",true)
+			if not suspended:
+				action("home",x+23,y+267,210,"Меню")
 			for i in WORLDS.size():
 				var top := y+284-i*37
 				var left := x+266+i*7
@@ -193,26 +249,5 @@ func _draw():
 				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i==0 else "91aabd")
 				if i==0:
 					actions["floor"] = Rect2(left,top,w,33)
-		"local":
-			centered(x,y+49,600,"Р Е М Ц Е Х    /    %d ИЗ %d" % [cleared,ROOMS.size()],19,ICE)
-			centered(x,y+76,600,"Питание восстановлено • Реактор в разработке" if cleared==ROOMS.size() else "Выбери секцию",13,GOLD)
-			if suspended:
-				action("resume",x+185,y+255,230,"Вернуться в игру",true)
-			else:
-				actions[mini(cleared,ROOMS.size()-1)] = Rect2()
-			box(x+95,y+161,410,4,"428797")
-			for i in ROOMS.size():
-				var left := x+18+i*192
-				var edge := MINT if i<cleared else GOLD if i==cleared else "537084"
-				var r := Rect2(left,y+106,178,117)
-				plate(r,"031d30",edge,12)
-				centered(left,y+134,178,"0"+str(i+1),14,edge)
-				centered(left,y+167,178,ROOMS[i],18,ICE)
-				centered(left,y+201,178,"Пройдено" if i<cleared else "Начать" if i==cleared else "Закрыто",13,edge)
-				if i<=cleared:
-					actions[i] = r
-			action("tower",x+18,y+255,150,"Башня")
-			if not suspended:
-				action("home",x+432,y+255,150,"Меню")
 	if notice!="":
 		centered(x,y+341,600,notice,12,GOLD)

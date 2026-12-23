@@ -12,51 +12,31 @@ func shot(room, suffix):
 		quit(1)
 
 func capture():
-	var room = load("res://main.tscn").instantiate()
+	var room = load("res://campaign.tscn").instantiate()
 	root.add_child(room)
-	for i in 10:
-		await process_frame
 	room.set_physics_process(false)
+	room.screen = ""
+	for i in 8:
+		await process_frame
 	await shot(room,"")
 	room.active = 7
+	room.passed = true
 	room.music.change(7)
 	room.music.sample_clock(1.63,0)
-	room.update_press()
-	room.bot.position.x = 239
-	await shot(room,"-press")
-	room.passed = true
-	room.scroll = 428
-	room.bot.position.x = 647
-	await shot(room,"-bridge")
-	room.scroll = 1260
-	room.bot.position = Vector2(1654,146)
+	room.scroll = 1390
+	room.lift_y = 150
+	room.camera_y = -112
+	room.bot.position = Vector2(1690,135)
 	room.checkpoint = 1420
-	await shot(room,"-exit")
-	room.bot.position = Vector2(1802,201)
-	room.won = true
-	room.new_record = true
-	room.play_time = 37.4
-	room.best_time = room.play_time
-	room.deaths = 2
-	room.falls = 1
-	await shot(room,"-summary")
-	room.queue_free()
-	await process_frame
-	var map = load("res://campaign.tscn").instantiate()
-	map.section = 2
-	root.add_child(map)
-	map.cleared = 2
-	for page in ["home","tower","local"]:
-		map.show_page(page)
-		await shot(map,"-"+page)
-	map.screen = ""
-	map.set_physics_process(false)
-	map.scroll = 1430
-	map.bot.position = Vector2(1680,247)
-	map.checkpoint = 1670
-	map.passed = true
-	map.active = 7
-	map.music.change(7)
-	map.music.sample_clock(1.63,0)
-	await shot(map,"-cross")
+	await shot(room,"-lift")
+	room.lift_y = 54
+	room.raised = true
+	for item in [[1950,54,"-gallery"],[3430,106,"-descent"],[5060,158,"-stairs"],[7380,262,"-tunnel"]]:
+		room.scroll = item[0]-245
+		room.bot.position = Vector2(item[0],item[1]-15)
+		room.camera_y = item[1]-262
+		for mark in room.marks:
+			if mark<item[0]:
+				room.checkpoint = mark
+		await shot(room,item[2])
 	quit()

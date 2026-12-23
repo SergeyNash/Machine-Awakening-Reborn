@@ -40,4 +40,23 @@ func capture():
 	room.deaths = 2
 	room.falls = 1
 	await shot(room,"-summary")
+	room.queue_free()
+	await process_frame
+	var map = load("res://campaign.tscn").instantiate()
+	map.section = 2
+	root.add_child(map)
+	map.cleared = 2
+	for page in ["home","tower","local"]:
+		map.show_page(page)
+		await shot(map,"-"+page)
+	map.screen = ""
+	map.set_physics_process(false)
+	map.scroll = 1430
+	map.bot.position = Vector2(1680,247)
+	map.checkpoint = 1670
+	map.passed = true
+	map.active = 7
+	map.music.change(7)
+	map.music.sample_clock(1.63,0)
+	await shot(map,"-cross")
 	quit()

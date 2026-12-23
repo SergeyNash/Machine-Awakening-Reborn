@@ -3,7 +3,7 @@ extends Node2D
 const BUILD = "dev"
 const LEFT = 288
 const RIGHT = 532
-const LEDGES = [Rect2(0,262,686,110),Rect2(918,262,222,110),Rect2(1372,262,528,110),Rect2(1480,211,122,16),Rect2(1630,161,96,16),Rect2(1740,216,150,16)]
+var LEDGES = [Rect2(0,262,686,110),Rect2(918,262,222,110),Rect2(1372,262,528,110),Rect2(1480,211,122,16),Rect2(1630,161,96,16),Rect2(1740,216,150,16)]
 var panel := false
 var draft := 0
 var active := 0
@@ -129,14 +129,42 @@ var inset := 12.0
 var hall: Texture2D = preload("res://hall.webp")
 var light: Texture2D
 
+var section := 0
+var extra := 0
+var marks := [593,1032,1420]
+const ROOMS = ["Пусковая","Шлюзы","Перекрёсток"]
+
+func layout():
+	if section==0:
+		return
+	var route = [[686,6],[1060,2],[1480,4]] if section==1 else [[686,1],[1030,1],[1390,6],[1740,3],[2140,7]]
+	extra = route.back()[0]-1140
+	GATES = []
+	LEDGES = [Rect2(0,262,686,110)]
+	marks = [593]
+	for i in route.size():
+		var a = route[i][0]+SPAN
+		var b = route[i+1][0] if i+1<route.size() else 1900+extra
+		GATES.append(Vector2(route[i][0],route[i][1]))
+		LEDGES.append(Rect2(a,262,b-a,110))
+		marks.append(a+48)
+	for r in [Rect2(1480,211,122,16),Rect2(1630,161,96,16),Rect2(1740,216,150,16)]:
+		r.position.x += extra
+		LEDGES.append(r)
+
 func _ready():
+	layout()
 	var record := ConfigFile.new()
 	if record.load(record_path)==OK:
-		best_time = float(record.get_value("workshop","seconds",0.0))
+		var seconds = record.get_value("workshop","seconds",0.0)
+		if typeof(seconds)==TYPE_FLOAT and is_finite(seconds) and seconds>0:
+			best_time = seconds
 	get_viewport().size_changed.connect(queue_redraw)
 	var cfg := ConfigFile.new()
 	if cfg.load("user://robot.cfg")==OK:
-		model = clampi(int(cfg.get_value("visual","robot",0)),0,2)
+		var robot = cfg.get_value("visual","robot",0)
+		if typeof(robot)==TYPE_INT:
+			model = clampi(robot,0,2)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var image := Image.create(64,64,false,Image.FORMAT_RGBA8)
 	for y in 64:
@@ -312,7 +340,7 @@ func _physics_process(dt):
 	if cooldown>0:
 		cooldown -= dt
 		if cooldown<0.46:
-			scroll = lerpf(scroll,clampf(bot.position.x-get_viewport_rect().size.x*0.39,0,maxf(0,1900-get_viewport_rect().size.x)),1-exp(-14*dt))
+			scroll = lerpf(scroll,clampf(bot.position.x-get_viewport_rect().size.x*0.39,0,maxf(0,1900+extra-get_viewport_rect().size.x)),1-exp(-14*dt))
 		return
 	var old_x := bot.position.x
 	var direction := int(held.values().has(1))-int(held.values().has(0))
@@ -349,8 +377,11 @@ func _physics_process(dt):
 		bot.position = Vector2(checkpoint,247)
 		bot.velocity = Vector2.ZERO
 		return
-	if bot.is_on_floor() and bot.position.x>946:
-		checkpoint = 1032 if bot.position.x<1400 else 1420
+	if bot.is_on_floor() and passed:
+		for i in range(GATES.size()-1,-1,-1):
+			if bot.position.x>=GATES[i].x+SPAN+28:
+				checkpoint = marks[i+1]
+				break
 	resist(old_x,last)
 	if bot.is_on_floor() and absf(bot.velocity.x)>3:
 		run_pixels += absf(bot.position.x-old_x)
@@ -361,10 +392,10 @@ func _physics_process(dt):
 		idle_time = 0
 	if passed:
 		bot.position.x = maxf(RIGHT+9,bot.position.x)
-	bot.position.x = clampf(bot.position.x,12,1880)
+	bot.position.x = clampf(bot.position.x,12,1880+extra)
 	var w := get_viewport_rect().size.x
-	scroll = lerpf(scroll,clampf(bot.position.x-w*0.39,0,maxf(0,1900-w)),1-exp(-8*dt))
-	won = passed and bot.position.x > 1780 and bot.position.y < 205 and bot.is_on_floor()
+	scroll = lerpf(scroll,clampf(bot.position.x-w*0.39,0,maxf(0,1900+extra-w)),1-exp(-8*dt))
+	won = passed and bot.position.x > 1780+extra and bot.position.y < 205 and bot.is_on_floor()
 
 	if won:
 		finish()
@@ -394,10 +425,12 @@ func _draw():
 	if onscreen(80,600):
 		machine()
 	if passed:
-		for i in range(600,1800,120):
+		for i in range(600,1800+extra,120):
 			box(i,52,52,5,"74ffe3")
-	if onscreen(1460,1890):
+	if onscreen(1460+extra,1890+extra) and not panel:
+		draw_set_transform(Vector2(extra-roundf(scroll),y0))
 		exit_art()
+		draw_set_transform(Vector2(-roundf(scroll),y0))
 	for r in LEDGES:
 		if not onscreen(r.position.x-46,r.end.x+46):
 			continue
@@ -415,8 +448,8 @@ func _draw():
 			if not onscreen(i-35,i+55):
 				continue
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
-	for i in 3:
-		milestone([593,1032,1420][i],i+1)
+	for i in marks.size():
+		milestone(marks[i],i+1)
 	if cooldown<0.24:
 		shadows()
 	particles()
@@ -435,7 +468,7 @@ func _draw():
 	elif won:
 		result_hud(s)
 
-const GATES = [Vector2(686,3),Vector2(1140,7)]
+var GATES = [Vector2(686,3),Vector2(1140,7)]
 const SPAN = 232
 var bridges := []
 var checkpoint := 593.0
@@ -528,10 +561,10 @@ func shaft(x,y,dx,length,span,tint):
 		draw_colored_polygon(PackedVector2Array([left,right,right+Vector2(dx+35,length),left+Vector2(dx,length)]),tint)
 
 func gantry():
-	for x in [0,566,947,1390,1755]:
+	for x in ([0,566,947,1390,1755] if not section else [0,566,1390+extra,1755+extra]):
 		if not onscreen(x-5,x+96):
 			continue
-		var y := 262 if x!=1755 else 216
+		var y := 262 if x!=1755+extra else 216
 		var length := 52 if x==0 else 89
 		for i in [0,length/2,length]:
 			box(x+i-1,y-31,5,31,"071229")
@@ -552,8 +585,8 @@ func gantry():
 		lamp(x+8,95,20,"ff8f2d")
 		if fx:
 			shaft(x+6,100,-36,160,20,Color("ffbb5507"))
-	for j in 3:
-		var x := 694+j*449
+	for j in GATES.size()+1:
+		var x := 694+j*449 if not section else int(GATES[j].x)+8 if j<GATES.size() else 1592+extra
 		if not onscreen(x-60,x+235):
 			continue
 		draw_polyline(PackedVector2Array([Vector2(x-54,0),Vector2(x-54,66),Vector2(x-26,92),Vector2(x+194,92),Vector2(x+228,58),Vector2(x+228,0)]),Color("031020"),12)
@@ -590,7 +623,7 @@ func skyline(s,y0):
 	draw_set_transform(Vector2(-offset,y0))
 	for i in range(ceili((s.x+offset)/w)):
 		draw_texture_rect(hall,Rect2(i*w+(w if i%2 else 0),-26,-w if i%2 else w,412),false)
-	box(0,-26,s.x+offset,420,"04112749")
+	box(0,-26,s.x+offset,420,["04112749","37185466","6c29175c"][section])
 	if fx:
 		for i in 3:
 			shaft(185+i*370,0,64+sin(elapsed*0.36)*9,265,50,Color("3efff908"))
@@ -937,7 +970,7 @@ func hud(s,y0):
 	for i in 3:
 		box(inset+6+i*8,15,3,4,MINT)
 	box(inset+8,23,14,2,MINT)
-	label(inset+39,19,"Р Е М Ц Е Х",12)
+	label(inset+39,19,"РЕМЦЕХ  0"+str(section+1),12)
 	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
 	if not fx:
 		label(inset+90,33,"ЭКО",10)
@@ -1126,14 +1159,13 @@ func finish():
 func zone() -> String:
 	if not passed:
 		return "ПРЕСС"
-	if bot.position.x<918:
-		return "ЛЮК  01"
-	if bot.position.x<1372:
-		return "ЛЮК  02"
+	for i in GATES.size():
+		if bot.position.x<GATES[i].x+SPAN:
+			return "ЛЮК  0"+str(i+1)
 	return "ВЫХОД"
 
 func exit_art():
-	var opening := smoothstep(1580,1760,bot.position.x) if passed else 0.0
+	var opening := smoothstep(1580,1760,bot.position.x-extra) if passed else 0.0
 	alloy(1741,108,130,108)
 	plate(Rect2(1746,113,120,103),"04162d","5d8193",10)
 	box(1756,136,100,80,"0f525f")
@@ -1159,7 +1191,7 @@ func exit_art():
 		for i in 3:
 			var x := 1489+150*i
 			var y := 185 if i!=1 else 135
-			if x>bot.position.x+12:
+			if x+extra>bot.position.x+12:
 				var p := Vector2(x,y+3*sin(elapsed*4))
 				draw_polyline(PackedVector2Array([p+Vector2(-6,4),p+Vector2(0,-2),p+Vector2(6,4)]),Color(MINT),2,true)
 
@@ -1185,7 +1217,7 @@ func result_hud(s:Vector2):
 	plate(Rect2(x,y,388,248),"031827fa","4bc9cb",16)
 	slash(x+20,y+20,5)
 	slash(x+338,y+20,5)
-	centered(x,y+29,388,"Р Е М Ц Е Х    /    0 1",12,MINT)
+	centered(x,y+29,388,"0"+str(section+1)+"    /    "+ROOMS[section].to_upper(),12,MINT)
 	centered(x,y+61,388,"Питание восстановлено",23,"ecffff")
 	for i in 8:
 		var on := (active & (1<<i))!=0
@@ -1197,4 +1229,4 @@ func result_hud(s:Vector2):
 		centered(left,y+149,120,[time_label(play_time),str(deaths+1),str(falls)][i],17,"e3ffff")
 	centered(x,y+176,388,("Новый рекорд" if new_record else "Лучшее время") + "   " + time_label(best_time),13,MINT)
 	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
-	centered(x+84,y+217,220,"Пройти ещё раз",15,INK)
+	centered(x+84,y+217,220,"Карта Ремцеха",15,INK)

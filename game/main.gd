@@ -126,7 +126,17 @@ var face := 1
 var sound := AudioStreamPlayer.new()
 var inset := 12.0
 
+var hall: Texture2D = preload("res://hall.webp")
+var light: Texture2D
+
 func _ready():
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	var image := Image.create(64,64,false,Image.FORMAT_RGBA8)
+	for y in 64:
+		for x in 64:
+			var a := maxf(0,1.0-Vector2(x-31.5,y-31.5).length()/32.0)
+			image.set_pixel(x,y,Color(1,1,1,a*a*0.68))
+	light = ImageTexture.create_from_image(image)
 	add_child(music)
 	for rect in LEDGES:
 		var floor_body := StaticBody2D.new()
@@ -327,43 +337,12 @@ func _draw():
 	mist(552,240)
 	mist(1002,264)
 	mist(1452,261)
-	var power := "61ffdc" if active else "ffac44"
-	box(160,254,128,4,power)
-	box(144,221,32,41,"061526")
-	box(147,224,26,17,power)
-	box(150,227,20,11,"103349")
-	for i in 3:
-		box(152+i*6,229,3,7,power)
-	var py := 113+roundi(117*extension)
-	for x in [330,410,490]:
-		box(x-26,40,52,37,"081728")
-		box(x-12,73,24,py-73,"376079")
-		box(x-7,73,5,py-73,"80baca")
-		beam(x-30,44,60,31,"2e4b66")
-		box(x-17,75,34,8,"0a1a2e")
-		box(x+6,83,4,py-83,"a0bbcf")
-		box(x-11,50,22,3,"ff7936" if extension>0.8 else power)
-	beam(LEFT-6,py-11,256,17,"34546d")
-	if extension>0.95 and music.pattern and fx:
-		for i in 18:
-			var a := Vector2(LEFT+i*13,257)
-			var b := Vector2(sin(i*57)*18,-12-i%5*4)
-			draw_line(a+b*music.phase*6,a+b*(music.phase*6+0.3),Color("ffcc67"),2)
-		halo(Vector2(410,256),79,Color.ORANGE)
-	box(LEFT,py,244,28,"041523")
-	box(LEFT+2,py+2,240,8,"45677a")
-	var warn := music.hit(music.cursor+1) and music.phase>0.42
-	for i in 15:
-		var x := LEFT+6+i*16
-		draw_line(Vector2(x,py+24),Vector2(x+8,py+12),Color("ff513a" if warn else "ffaf30"),7)
-	box(LEFT,258,244,4,"fff5c3" if extension>0.95 else "357585")
-	if active and not panel and not passed and cooldown<=0:
-		label(95,87,"Дождись длинной паузы и беги",13)
-	if not panel and not active:
-		label(307,204,"Настрой пресс на пульте",14)
+	machine()
 	if passed:
 		for i in range(600,1800,120):
 			box(i,52,52,5,"74ffe3")
+	alloy(1754,130,104,86)
+	lamp(1785,132,40,"3efedc")
 	box(1760,139,92,77,"051629")
 	box(1767,146,78,70,"147079")
 	box(1772,150,68,66,"061929")
@@ -372,24 +351,24 @@ func _draw():
 	for r in LEDGES:
 		var x = r.position.x
 		var y = r.position.y
-		box(x,y,r.size.x,r.size.y,"051120")
+		box(x,y,r.size.x,r.size.y,"071729")
 		if r.size.y>20:
 			steel(r)
-		box(x,y,r.size.x,4,"64e2d9")
-		box(x,y+4,r.size.x,9,"24516a")
-		for i in range(4,int(r.size.x)-9,18):
-			box(x+i,y+6,10,5,"0b283e")
-		box(x,y+2,12,4,"ffad36")
-		box(r.end.x-12,y+2,12,4,"ffad36")
+		for i in range(int(x),int(r.end.x)-15,30):
+			alloy(i,y,mini(30,int(r.end.x)-i),14)
+		box(x,y,r.size.x,2,"c0ffff")
+		for i in range(int(x)+12,int(r.end.x)-28,88):
+			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
 	if panel:
 		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-308,8),0,Vector2(face*0.75,0.75))
 	else:
 		draw_set_transform(bot.position.round()-Vector2(roundf(scroll),-y0),0,Vector2(face,1))
 	avatar()
 	draw_set_transform(Vector2.ZERO)
-	box(0,0,s.x,44,"041325df")
+	for k in 11:
+		draw_rect(Rect2(0,k*5,s.x,5),Color(0.005,0.045,0.092,0.94-k*0.077))
 	label(inset,19,"РЕМЦЕХ   /   01" if fx else "РЕМЦЕХ   /   ЭКО",14)
-	label(inset,35,"0.4   ·   "+BUILD,10)
+	label(inset,35,"0.4.1   ·   "+BUILD,10)
 	var center := roundi(s.x/2)
 	for i in 8:
 		var x := center-104+i*26
@@ -404,9 +383,6 @@ func _draw():
 	if music.diagnostics:
 		box(center-153,45,306,25,"021424ed")
 		label(center-145,62,"Цикл %d   Вывод %d мс   Опозд. %d мс   Пропуск %d" % [music.cursor/8+1,music.latency*1000,music.max_late*1000,music.skipped],11)
-	elif not music.started:
-		box(center-107,49,214,24,"041325ef")
-		label(center-93,65,"Коснись, чтобы включить ритм",12)
 	if panel:
 		var targets = buttons()
 		var count = count_bits(draft)
@@ -425,10 +401,12 @@ func _draw():
 				box(r.position.x,r.position.y,52,4,"ffae40")
 	elif near_console() and not passed:
 		var key = controls()[2]-Vector2(101,0)
-		draw_circle(key,38,Color("125363"))
-		draw_arc(key,38,0,TAU,48,Color("70ffdf"),2)
-		label(key.x-25,key.y+5,"Пульт",15)
-		label(111,194+y0,"Пульт · E",12)
+		draw_circle(key,30,Color("062839dc"))
+		draw_arc(key,30,0,TAU,48,Color("70ffdf"),2)
+		label(key.x-20,key.y+5,"Пульт",12)
+		if not OS.has_feature("mobile"):
+			box(144,178+y0,32,20,"02172bcf")
+			label(156,192+y0,"E",12)
 	if cooldown>0:
 		box(center-156,80,312,43,"081527ee")
 		label(center-143,107,"Люк открылся! Дождись закрытия" if passed else "Пресс! Сдвинь удары ближе друг к другу",13)
@@ -436,16 +414,26 @@ func _draw():
 		if panel and i!=3:
 			continue
 		var p = controls()[i]
-		var radius = [33,33,39,17][i]
-		draw_circle(p,radius,Color("137277ed") if held.values().has(i) else Color("082538eb"))
-		draw_arc(p,radius,0,TAU,48,Color("67dfed"),2,true)
+		var radius = [29,29,34,15][i]
+		var fill := Color("158c96ed") if held.values().has(i) else Color("031627c8")
+		if i<2 or i==3:
+			var style := StyleBoxFlat.new()
+			style.set_corner_radius_all(10 if i<2 else 5)
+			style.set_border_width_all(1)
+			style.border_color = Color("99f7ff")
+			style.bg_color = fill
+			var half := Vector2(32,21) if i<2 else Vector2(14,14)
+			draw_style_box(style,Rect2(p-half,half*2))
+		else:
+			draw_circle(p,radius,fill)
+			draw_arc(p,radius,0,TAU,48,Color("99f7ff"),1.5,true)
 		if i == 3:
 			for dx in [-5,2]:
 				box(p.x+dx,p.y-7,3,14,"ffffff")
 		else:
 			var v = [Vector2.LEFT,Vector2.RIGHT,Vector2.UP][i]
 			for signum in [-1,1]:
-				draw_line(p+v*8,p-v*6+v.orthogonal()*14*signum,Color.WHITE,4,true)
+				draw_line(p+v*8,p-v*6+v.orthogonal()*11*signum,Color("cbffff"),3,true)
 	if stopped or won:
 		box(0,0,s.x,s.y,"021021dc")
 		label(s.x/2-76,s.y/2-8,"ЦЕХ ПРОЙДЕН" if won else "ПАУЗА",20)
@@ -482,72 +470,133 @@ func beam(x,y,w,h,shade):
 	for edge in [x+4,x+w-7]:
 		box(edge,y+4,3,3,"92bacc")
 
-func skyline(s,y0):
-	draw_set_transform(Vector2(-roundf(scroll*0.14),y0))
-	for j in 18:
-		var x := j*95
-		var y := 58+(j*57)%118
-		box(x,y,87,370-y,"082537")
-		for n in 6:
-			box(x+8+n*12,y+7,6,2,"29828a")
-			box(x+9+n*12,y+16,3,56,"11384a")
-	draw_set_transform(Vector2(-roundf(scroll*0.48),y0))
-	for j in 5:
-		var x := 95+j*372
-		if x>s.x+scroll*0.48+200 or x<scroll*0.48-210:
-			continue
-		var hub := Vector2(x,157)
-		if j%2==0:
-			for ring in [[122,"061021"],[118,"345a78"],[114,"112e47"],[104,"061628"],[96,"157b88"],[89,"26d6ca"]]:
-				draw_circle(hub,ring[0],Color(ring[1]))
-			for i in 32:
-				var a := i*TAU/32
-				var pin := hub+Vector2.RIGHT.rotated(a)*111
-				draw_circle(pin,3,Color("07192b"))
-				draw_circle(pin,1,Color("6cabc5"))
-				if i%8==1:
-					draw_arc(hub,100,a,a+0.21,6,Color("ffb849"),3)
-			for i in 10:
-				var v := Vector2.RIGHT.rotated(i*TAU/10+elapsed*0.48)
-				draw_colored_polygon(PackedVector2Array([hub+v*15,hub+v.rotated(0.28)*91,hub+v.rotated(0.70)*91,hub+v.rotated(0.46)*15]),Color("09334a"))
-				draw_line(hub+v*17,hub+v.rotated(0.28)*90,Color("157384"),3)
-			for ring in [[26,"031424"],[21,"2d607b"],[17,"082737"],[10,"0e5362"]]:
-				draw_circle(hub,ring[0],Color(ring[1]))
-			halo(hub,125,Color("00e4d5"))
-		else:
-			for k in 6:
-				var pipe := x-115+k*42
-				box(pipe,0,35,350,"061c2d")
-				box(pipe+4,0,19,350,"11475c")
-				box(pipe+8,0,4,350,"206478")
-				for h in [80,182,302]:
-					beam(pipe-2,h,39,12,"16344b")
-		if fx:
-			for k in 4:
-				var start := Vector2(x+144+k*5,45)
-				draw_colored_polygon(PackedVector2Array([start,start+Vector2(28,0),start+Vector2(155,225),start+Vector2(24,225)]),Color("26ffed0c"))
-		for h in [55,200]:
-			beam(x+100,h,230,12,"163c51")
-			box(x+100,h-16,230,2,"19475a")
-			for k in 12:
-				box(x+102+k*19,h-16,2,16,"19475a")
-				box(x+104+k*19,h+6,5,2,"ffb550" if k%4==0 else "468691")
-		for k in 2:
-			var px := x+114+32*k
-			box(px,0,28,370,"041220")
-			box(px+4,0,16,370,"173553")
-			box(px+6,0,3,370,"34617a")
-			for h in [66,152,239,325]:
-				beam(px-3,h,34,19,"224561")
-				box(px+11,h-24,5,19,"ff973b")
-				box(px+12,h-21,2,14,"ffec9a")
-				halo(Vector2(px+14,h-15),30,Color.ORANGE)
-		for k in 3:
-			draw_arc(Vector2(x+48,-53-k*9),129,0.2,2.9,32,Color("051523"),3)
+func glow(x,y,r,c):
 	if fx:
-		for i in 54:
+		draw_texture_rect(light,Rect2(x-r,y-r,r*2,r*2),false,Color(c))
+
+func lamp(x,y,w,c):
+	box(x-2,y-2,w+4,8,"030c19")
+	box(x,y,w,4,c)
+	box(x+1,y+1,w-2,2,"fffbd4")
+	glow(x+w/2,y+2,w*1.7,c)
+
+func alloy(x,y,w,h):
+	box(x-1,y-1,w+2,h+2,"030817")
+	box(x,y,w,h,"152742")
+	box(x+1,y+1,w-2,h-4,"345477")
+	box(x+2,y+1,w-4,1,"8caeca")
+	box(x+2,y+3,w-4,2,"456b8a")
+	box(x+2,y+h-5,w-4,2,"203153")
+	for k in range(4,int(w)-4,6):
+		var n := (int(x)+k*17)%19
+		box(x+k,y+3,2+(n%4),h-6,"a1dcff18" if n%2 else "00081e32")
+		box(x+k,y+2+n%(int(h)-5),2,1,"82b2c688")
+	for u in [x+3,x+w-6]:
+		for v in [y+3,y+h-6]:
+			box(u,v,3,3,"081329")
+			box(u,v,2,1,"b0d0e9")
+
+func chrome(x,y,w,h):
+	var tones = ["060b1e","26415e","597893","253855","4d6c90","a1d9e3","e2ffff","8aaaaf","657894","394563","162038","593f40","f09043","0d1d32"]
+	for i in 14:
+		box(x+floori(i*w/14.0),y,ceili(w/14.0),h,tones[i])
+	box(x,y,w,6,"020b21a0")
+	box(x,y+h-5,w,5,"090a26aa")
+
+func skyline(s,y0):
+	var w := 824.0
+	var offset := roundf(scroll*0.27)
+	draw_set_transform(Vector2(-offset,y0))
+	for i in range(ceili((s.x+offset)/w)):
+		draw_texture_rect(hall,Rect2(i*w+(w if i%2 else 0),-26,-w if i%2 else w,412),false)
+	box(0,-26,s.x+offset,420,"04112736")
+	draw_set_transform(Vector2(-roundf(scroll*0.59),y0))
+	for j in 3:
+		var hub := Vector2(91+690*j,156)
+		if hub.x>scroll*0.59+s.x+124 or hub.x<scroll*0.59-124:
+			continue
+		for ring in [[115,"061025"],[112,"26476c"],[107,"0c233c"],[101,"030c1b"],[96,"077887"]]:
+			draw_circle(hub,ring[0],Color(ring[1]))
+		for n in 14:
+			draw_circle(hub,93-n*5,Color("3affdf17"))
+		for i in 10:
+			var v := Vector2.RIGHT.rotated(i*TAU/10+elapsed*0.39)
+			draw_colored_polygon(PackedVector2Array([hub+v*16,hub+v.rotated(0.13)*96,hub+v.rotated(0.46)*96,hub+v.rotated(0.55)*16]),Color("062339"))
+			draw_line(hub+v*17,hub+v.rotated(0.13)*95,Color("276278"),2)
+		for i in 48:
+			var a := i*TAU/48
+			var p := hub+Vector2.RIGHT.rotated(a)*108
+			draw_arc(hub,110,a,a+0.12,5,Color("39597a" if i%3 else "1a355a"),6)
+			draw_arc(hub,113,a,a+0.117,4,Color("769bbb"),1)
+			draw_line(p,p+Vector2.RIGHT.rotated(a)*5,Color("081224"),2)
+			if i%12==5:
+				draw_arc(hub,101,a,a+0.26,9,Color("ffa336"),3)
+				halo(p,20,Color.ORANGE)
+		for ring in [[23,"040c20"],[20,"386689"],[17,"08243a"],[11,"156074"]]:
+			draw_circle(hub,ring[0],Color(ring[1]))
+		for n in 8:
+			var bolt := hub+Vector2.RIGHT.rotated(n*PI/4)*16
+			box(bolt.x,bolt.y,2,2,"73b7cb")
+		glow(hub.x,hub.y,100,"22fff74a")
+	for i in 3:
+		draw_arc(Vector2(282,-108-i*9),164,0.3,2.77,42,Color("020919"),3+i)
+	if fx:
+		for i in 46:
 			var pos := Vector2(fmod(i*129+elapsed*8,s.x),fposmod(i*73-elapsed*15,285))
-			draw_rect(Rect2(pos+Vector2(roundf(scroll*0.48),0),Vector2(2,2)),Color("afffff65"))
+			draw_rect(Rect2(pos+Vector2(roundf(scroll*0.59),0),Vector2(2,2)),Color("afffff86"))
+
+func machine():
+	var power := "47ffdc" if active else "ff951b"
+	box(160,253,132,7,"030b15")
+	box(160,255,132,3,power)
+	for i in 4:
+		var x := 192+i*29
+		box(x,252,4,9,"172944")
+		glow(x+12,255,18,"ff981d66")
+	alloy(140,240,40,22)
+	alloy(138,218,44,25)
+	box(141,220,37,19,"05112b")
+	box(143,221,33,16,"0a3846")
+	for i in 7:
+		var h := 4+roundi(6*absf(sin(i+elapsed*2)))
+		box(145+i*4,235-h,3,h,"54fef7")
+	lamp(149,246,16,power)
+	glow(160,230,33,"08ffff60")
+	if not panel and not active:
+		var yy := 205+roundi(3*sin(elapsed*4))
+		draw_polyline(PackedVector2Array([Vector2(153,yy),Vector2(160,yy+6),Vector2(167,yy)]),Color("ffb52e"),3)
+	var py := 113+roundi(117*extension)
+	for x in [316,410,504]:
+		var w := 54 if x==410 else 21
+		chrome(x-w/2,50,w,py-50)
+		alloy(x-w/2-9,0,w+18,75)
+		alloy(x-w/2-4,70,w+8,15)
+		alloy(x-w/2-5,py-27,w+10,19)
+		lamp(x-8,80,16,power)
+		lamp(x-8,py-15,16,power)
+		for k in range(88,py-27,27):
+			box(x-w/2,k,w,1,"02142875")
+		if x!=410:
+			mist(x+(-19 if x<410 else 19),py-19)
+	for i in 4:
+		alloy(LEFT+i*61,py-10,61,23)
+	box(LEFT,py+10,244,18,"0b0c1a")
+	var warn := music.hit(music.cursor+1) and music.phase>0.42
+	for i in 10:
+		var x := LEFT+2+i*24
+		for n in 14:
+			box(x+12-n,py+11+n,12,1,"ff5321" if warn else ("ffbe2d" if n<9 else "ed8820"))
+	for i in 10:
+		lamp(LEFT+6+i*24,py+27,13,"ff6b15" if warn else "ffa126")
+	if extension>0.95 and music.pattern and fx:
+		for i in 22:
+			var a := Vector2(LEFT+i*11,257)
+			var b := Vector2(sin(i*57)*18,-12-i%5*4)
+			draw_line(a+b*music.phase*6,a+b*(music.phase*6+0.3),Color("ffcc67"),2)
+		glow(410,256,105,"ff9e38ae")
+	if active and not panel and not passed and cooldown<=0:
+		box(75,73,230,23,"02101fdf")
+		label(84,89,"Дождись длинной паузы и беги",13)
 
 func mist(x,y):
 	if not fx:
@@ -601,7 +650,10 @@ func steel(r:Rect2):
 			draw_line(a,b,Color("315471"),2)
 		beam(i,y+17,12,74,"23405a")
 		beam(i,y+78,60,13,"142f44")
-		box(i+16,y+17,24,3,"48c4cd")
+		alloy(i-2,y+18,16,14)
+		for j in 5:
+			box(i+16+j*7,y+76,5,2,"345780")
+		box(i+16,y+17,24,2,"238192")
 		if fx:
 			halo(Vector2(i+26,y+19),22,Color("00bbdf"))
 
@@ -628,15 +680,28 @@ func avatar():
 	box(-11,bob+2,5,5,"e0fcff")
 	box(-10,bob-3,21,5,"df4b19")
 	box(-9,bob-3,19,2,"ffaf38")
-	box(-12,bob-17,25,14,"051427")
-	box(-9,bob-20,19,18,"7397b4")
-	box(-11,bob-16,23,11,"c4dbe8")
-	box(-8,bob-19,17,5,"f6ffff")
-	box(-5,bob-19,5,2,"f78734")
-	box(-6,bob-16,19,12,"456d85")
-	box(-4,bob-15,16,10,"021527")
-	for x in [-1,7]:
-		box(x,bob-13,3,1 if fmod(elapsed,4.1)<0.12 else 6,"4affff")
-	draw_circle(Vector2(-9,bob-10),4,Color("17344c"))
-	draw_circle(Vector2(-9,bob-10),2,Color("ff9c36"))
-	halo(Vector2(5,bob-10),11,Color("21faff"))
+	var visor = [
+		"     kkkkkkkkkk    ",
+		"   kkwwwwwwwwwwkk  ",
+		"  kwwwwoooowwwwwwk ",
+		" kwwwwoorrrssssswwk",
+		" kwsswosskkkkkkkswk",
+		"kskkksokknnnnnnnnkk",
+		"kkrrrkkknnaannnnaak",
+		"kroyyrkknnccnnnncck",
+		"krywyrkknnccnnnncck",
+		"kroyyrkknnccnnnncck",
+		"kkrrrkkknnaannnnaak",
+		" kkkkssskkkkkkkkkk ",
+		"  ksswwwwwwwwwwwsk ",
+		"   kkksssssssskkk  ",
+		"      kkkkkkkk     "]
+	var palette = {"w":"f6fbff","s":"83adc7","k":"071328","o":"ff8a21","r":"ad4021","n":"072e43","a":"08abcf","c":"8cffff","y":"ffd150"}
+	for row in visor.size():
+		for col in visor[row].length():
+			var sym = visor[row][col]
+			if sym!=" ":
+				if sym=="c" and fmod(elapsed,4.2)<0.11 and row!=8:
+					sym="n"
+				box(-12+col*1.5,bob-23+row*1.5,1.55,1.55,palette[sym])
+	glow(8,bob-10,11,"32efff58")

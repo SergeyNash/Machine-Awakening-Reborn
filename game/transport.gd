@@ -39,9 +39,12 @@ func _ready():
 			var bass := (sin(a)+0.28*sin(2*a))*exp(-7*t)*minf(1,t*120)
 			var bell := sin(4*a+0.8*sin(6*a))*exp(-10*t)*minf(1,t*240)
 			var sample := 0.22*bass+0.085*bell
+			# One mechanical click per opening, mixed before playback.
+			if i==3 or i==7:
+				sample += 0.16*exp(-65*t)*sin(TAU*1720*t+2.2*sin(TAU*1283*t))
 			var gain := 30000*minf(1,(N-j)/180.0)
 			dry.encode_s16(j*2,int(sample*gain))
-			wet.encode_s16(j*2,int((sample+metal(t))*gain))
+			wet.encode_s16(j*2,int(clampf(sample+metal(t),-1,1)*gain))
 		layers[0].append(dry)
 		layers[1].append(wet)
 	change(0)

@@ -132,19 +132,38 @@ func run():
 	room.update_press()
 	room.touch(0,keys[1],true)
 	m.stream_paused = true
-	for i in 720:
+	var crossed = [false,false]
+	var retry = false
+	for i in 1500:
 		if i<46:
 			room.held.clear()
 		elif i==46:
 			room.held[0]=1
 		m.sample_clock((i%180)/60.0,0)
-		if room.passed and room.bot.is_on_floor():
-			room.jump=0.13
+		if room.passed and room.cooldown<=0:
+			if room.falls:
+				if not retry:
+					print("Hatch retry ",room.bot.position," pattern ",room.active)
+					if room.active!=7 or abs(room.bot.position.x-593)>1:
+						quit(14)
+						return
+					retry = true
+				room.held[0]=1
+				for j in 2:
+					var gate = room.GATES[j]
+					if room.bot.position.x >= gate.x+room.SPAN+10:
+						crossed[j] = true
+					if room.bot.position.x>=gate.x-65 and room.bot.position.x<gate.x-40:
+						var phase = room.gate_phase(gate)
+						if phase<3.1 or phase>3.9:
+							room.held.clear()
+			if room.bot.position.x>1450 and room.bot.is_on_floor():
+				room.jump=0.13
 		await physics_frame
 		if room.won:
 			break
 	print("Door ",room.won," ",room.bot.position," deaths ",room.deaths)
-	var ok = room.won and room.deaths==1
+	var ok = room.won and room.deaths==2 and room.falls==1 and crossed==[true,true]
 	room.music.stop()
 	room.sound.stop()
 	room.queue_free()

@@ -34,6 +34,15 @@ jobs:
           godot --headless --path game --import
           timeout 45 godot --headless --path game --fixed-fps 60 -s test.gd | tee /tmp/test.log
           grep -q 'Door true' /tmp/test.log
+      - name: Render workshop
+        continue-on-error: true
+        run: |
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 30 xvfb-run -a godot --path game --resolution 1280x720 --rendering-method gl_compatibility -s capture.gd
+      - uses: actions/upload-artifact@v4
+        if: hashFiles('build/workshop.png') != ''
+        with:
+          name: Workshop
+          path: build/workshop.png
       - name: Export Web
         run: |
           godot --headless --path game --export-release Web ../build/web/index.html
@@ -63,15 +72,15 @@ jobs:
           cfg=$(find ~/.config/godot -name 'editor_settings-4*.tres' | head -1)
           sed -i '/^export\/android\//d' "$cfg"
           printf '\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$key" >> "$cfg"
-          godot --headless --path game --export-debug Android ../build/Reborn-0.3.apk
+          godot --headless --path game --export-debug Android ../build/Reborn-0.4.apk
           cd build
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify Reborn-0.3.apk
-          sha256sum Reborn-0.3.apk > SHA256.txt
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify Reborn-0.4.apk
+          sha256sum Reborn-0.4.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Reborn-Android
           path: |
-            build/Reborn-0.3.apk
+            build/Reborn-0.4.apk
             build/SHA256.txt
       - id: hosting
         env:

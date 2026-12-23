@@ -1,7 +1,118 @@
 extends Node2D
 
 const BUILD = "dev"
-const LEDGES = [Rect2(0,262,1900,110),Rect2(310,213,122,16),Rect2(495,166,135,16),Rect2(732,205,105,16),Rect2(982,212,105,16),Rect2(1150,159,115,16),Rect2(1330,117,129,16),Rect2(1540,172,100,16),Rect2(1700,216,190,16)]
+const LEFT = 288
+const RIGHT = 532
+const LEDGES = [Rect2(0,262,1900,110),Rect2(614,211,124,16),Rect2(802,162,140,16),Rect2(1012,209,114,16),Rect2(1150,159,115,16),Rect2(1330,117,129,16),Rect2(1540,172,100,16),Rect2(1700,216,190,16)]
+var panel := false
+var draft := 0
+var active := 0
+var preview := false
+var pending := false
+var deaths := 0
+var cooldown := 0.0
+var passed := false
+var hint := ""
+var extension := 1.0
+
+func near_console():
+	return absf(bot.position.x-160)<78 and bot.is_on_floor()
+
+func open_panel():
+	if near_console() and not passed:
+		panel = true
+		draft = active
+		held.clear()
+		jump = 0
+		bot.velocity = Vector2.ZERO
+		hint = ""
+
+func count_bits(mask:int) -> int:
+	var n := 0
+	for i in 8:
+		n += (mask>>i)&1
+	return n
+
+func cancel_preview():
+	if preview:
+		music.change(active)
+		preview = false
+
+func edit(n:int):
+	if pending:
+		return
+	var listening := preview
+	cancel_preview()
+	hint = ""
+	if n == 11:
+		panel = false
+	elif n == 8:
+		draft = 0
+	elif n < 8:
+		if count_bits(draft)<3 or draft & (1<<n):
+			draft ^= 1<<n
+		else:
+			hint = "Сначала сними один удар"
+	elif count_bits(draft)!=3:
+		hint = "Выбери три удара"
+	elif n == 9:
+		if not listening:
+			preview = true
+			music.change(draft)
+	elif n == 10:
+		pending = true
+		hint = "Запуск с первой доли"
+
+func buttons():
+	var s := get_viewport_rect().size
+	var x := s.x/2-224
+	var y := s.y-112
+	var out := []
+	for i in 8:
+		out.append(Rect2(x+56*i,y,52,47))
+	for i in 3:
+		out.append(Rect2(x+150*i,y+53,146,46))
+	out.append(Rect2(x+452,y,46,47))
+	return out
+
+func update_press():
+	if music.cursor>=8:
+		if pending:
+			active = draft
+			pending = false
+			panel = false
+			music.change(active)
+		elif preview:
+			cancel_preview()
+	var last := extension
+	extension = music.lift if music.pattern else 1.0
+	return last
+
+func resist(old_x:float, last:float):
+	if passed:
+		return
+	var x := bot.position.x
+	var low := LEFT-9
+	var high := RIGHT+9
+	var edge := 141+117*extension
+	if old_x <= low and x>low and bot.position.y-15 < edge:
+		bot.position.x = low
+		bot.velocity.x = 0
+	elif old_x>low and old_x<high and minf(old_x,x)<high:
+		if extension>last and bot.position.y-15 < edge:
+			deaths += 1
+			cooldown = 0.75
+			held.clear()
+			jump = 0
+			bot.position = Vector2(158,247)
+			bot.velocity = Vector2.ZERO
+			return
+		if bot.position.y-15 < edge:
+			bot.position.y = edge+15
+			bot.velocity.y = maxf(0,bot.velocity.y)
+	if bot.position.x>=high:
+		passed = true
+
 var music := preload("res://transport.gd").new()
 var bot := CharacterBody2D.new()
 var held := {}
@@ -71,6 +182,20 @@ func touch(id, pos, down):
 		music.resume_music()
 		return
 	music.resume_music()
+	if cooldown>0:
+		return
+	if panel:
+		var targets = buttons()
+		for i in targets.size():
+			if targets[i].has_point(pos):
+				edit(i)
+				return
+		if pos.distance_to(controls()[3])<24:
+			pause_game()
+		return
+	if near_console() and not passed and (pos.distance_to(controls()[2]-Vector2(101,0))<45 or pos.distance_to(Vector2(160-scroll,238+(get_viewport_rect().size.y-360)/2))<36):
+		open_panel()
+		return
 	if pos.y < 45 and absf(pos.x-get_viewport_rect().size.x/2)<114:
 		music.diagnostics = not music.diagnostics
 		return
@@ -98,7 +223,22 @@ func _input(e):
 			touch(-1,Vector2.ZERO,true)
 			return
 		music.resume_music()
+		if panel:
+			if e.keycode == KEY_ESCAPE:
+				edit(11)
+			elif e.keycode>=KEY_1 and e.keycode<=KEY_8:
+				edit(e.keycode-KEY_1)
+			elif e.keycode == KEY_ENTER:
+				edit(10)
+			elif e.keycode == KEY_SPACE:
+				edit(9)
+			elif e.keycode == KEY_P:
+				pause_game()
+			return
+		if cooldown>0:
+			return
 		match e.keycode:
+			KEY_E: open_panel()
 			KEY_LEFT,KEY_A: held[e.keycode+100] = 0
 			KEY_RIGHT,KEY_D: held[e.keycode+100] = 1
 			KEY_SPACE,KEY_UP,KEY_W: jump = 0.13
@@ -110,6 +250,14 @@ func _physics_process(dt):
 		return
 	music.tick()
 	elapsed += dt
+	var last = update_press()
+	if panel:
+		return
+	if cooldown>0:
+		cooldown -= dt
+		scroll = lerpf(scroll,0,1-exp(-10*dt))
+		return
+	var old_x := bot.position.x
 	var direction := int(held.values().has(1))-int(held.values().has(0))
 	if direction:
 		face = direction
@@ -123,10 +271,13 @@ func _physics_process(dt):
 		sound.play()
 	jump -= dt
 	bot.move_and_slide()
+	resist(old_x,last)
+	if passed:
+		bot.position.x = maxf(RIGHT+9,bot.position.x)
 	bot.position.x = clampf(bot.position.x,12,1880)
 	var w := get_viewport_rect().size.x
 	scroll = lerpf(scroll,clampf(bot.position.x-w*0.39,0,maxf(0,1900-w)),1-exp(-8*dt))
-	won = bot.position.x > 1780 and bot.position.y < 205 and bot.is_on_floor()
+	won = passed and bot.position.x > 1780 and bot.position.y < 205 and bot.is_on_floor()
 
 	if won:
 		music.stream_paused = true
@@ -164,26 +315,34 @@ func _draw():
 		for k in range(39,256,57):
 			box(x+134,k,15,28,"a04b27")
 			box(x+138,k,7,26,"ffca65")
-	draw_set_transform(Vector2(-roundf(scroll),y0))
+	draw_set_transform(Vector2(s.x*0.5-308,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
 	# Non-solid demonstration on the rear production line.
-	for x in [242,686,920,1489]:
-		var y := 113+roundi(117*music.lift)
-		box(x-36,44,72,29,"071421")
-		box(x-31,49,62,4,"426780")
-		box(x-14,70,28,y-70,"153549")
-		box(x-7,70,6,y-70,"5898a7")
-		box(x-40,y,80,28,"05132a")
-		box(x-36,y+3,72,9,"36627b")
-		for n in 6:
-			draw_line(Vector2(x-36+n*12,y+23),Vector2(x-28+n*12,y+14),Color("ffb448"),5)
-		box(x-42,258,84,4,"ffb43d" if music.lift>0.95 else "407383")
-		if music.cursor>=0 and music.hit(music.cursor) and music.phase<0.24:
-			box(x-40,255,80,5,"fffad9")
-			for side in [-1,1]:
-				for n in 4:
-					var v := Vector2(side*(35+6*n),-25+n*6)
-					var origin := Vector2(x+side*35,256)
-					draw_line(origin+v*music.phase*3,origin+v*(music.phase*3+0.15),Color("ffcb58"),2)
+	var power := "61ffdc" if active else "ffac44"
+	box(160,254,128,4,power)
+	box(144,221,32,41,"061526")
+	box(147,224,26,17,power)
+	box(150,227,20,11,"103349")
+	for i in 3:
+		box(152+i*6,229,3,7,power)
+	var py := 113+roundi(117*extension)
+	for x in [330,410,490]:
+		box(x-26,40,52,37,"081728")
+		box(x-12,73,24,py-73,"376079")
+		box(x-7,73,5,py-73,"80baca")
+	box(LEFT,py,244,28,"041523")
+	box(LEFT+2,py+2,240,8,"45677a")
+	var warn := music.hit(music.cursor+1) and music.phase>0.42
+	for i in 15:
+		var x := LEFT+6+i*16
+		draw_line(Vector2(x,py+24),Vector2(x+8,py+12),Color("ff513a" if warn else "ffaf30"),7)
+	box(LEFT,258,244,4,"fff5c3" if extension>0.95 else "357585")
+	if active and not panel and not passed and cooldown<=0:
+		label(95,87,"Дождись длинной паузы и беги",13)
+	if not panel and not active:
+		label(307,204,"Настрой пресс на пульте",14)
+	if passed:
+		for i in range(600,1800,120):
+			box(i,52,52,5,"74ffe3")
 	box(1760,139,92,77,"051629")
 	box(1767,146,78,70,"147079")
 	box(1772,150,68,66,"061929")
@@ -199,7 +358,10 @@ func _draw():
 			box(x+i,y+6,10,5,"0b283e")
 		box(x,y+2,12,4,"ffad36")
 		box(r.end.x-12,y+2,12,4,"ffad36")
-	draw_set_transform(bot.position.round()-Vector2(roundf(scroll),-y0),0,Vector2(face,1))
+	if panel:
+		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-308,8),0,Vector2(face*0.75,0.75))
+	else:
+		draw_set_transform(bot.position.round()-Vector2(roundf(scroll),-y0),0,Vector2(face,1))
 	var leg := roundf(3*sin(elapsed*24)) if abs(bot.velocity.x)>1 and bot.is_on_floor() else 0.0
 	box(-10+leg,10,8,5,"85acbc")
 	box(2-leg,10,8,5,"c0e0e9")
@@ -215,7 +377,7 @@ func _draw():
 	draw_set_transform(Vector2.ZERO)
 	box(0,0,s.x,44,"041325df")
 	label(inset,19,"РЕМЦЕХ   /   01",14)
-	label(inset,35,"0.2   ·   "+BUILD,10)
+	label(inset,35,"0.3   ·   "+BUILD,10)
 	var center := roundi(s.x/2)
 	for i in 8:
 		var x := center-104+i*26
@@ -233,7 +395,34 @@ func _draw():
 	elif not music.started:
 		box(center-107,49,214,24,"041325ef")
 		label(center-93,65,"Коснись, чтобы включить ритм",12)
+	if panel:
+		var targets = buttons()
+		var count = count_bits(draft)
+		box(0,s.y-146,s.x,146,"041326fc")
+		box(0,s.y-146,s.x,2,"45dfd6")
+		label(center-224,s.y-122,"ПРЕСС   %d/3" % count,14)
+		label(center-108,s.y-122,hint if hint else "Оставь длинную паузу для прохода",12)
+		for i in targets.size():
+			var r = targets[i]
+			var on = (draft & (1<<i)) != 0 if i<8 else i==10 and count==3
+			draw_rect(r,Color("107570" if on else "102d40"))
+			draw_rect(r,Color("75fff1" if on else "386478"),false,2)
+			var title = str(i+1) if i<8 else ["Очистить","Стоп" if preview else "Слушать","Запустить","×"][i-8]
+			draw_string(ThemeDB.fallback_font,r.position+Vector2(0,29),title,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,16,Color.WHITE)
+			if preview and i==music.cursor:
+				box(r.position.x,r.position.y,52,4,"ffae40")
+	elif near_console() and not passed:
+		var key = controls()[2]-Vector2(101,0)
+		draw_circle(key,38,Color("125363"))
+		draw_arc(key,38,0,TAU,48,Color("70ffdf"),2)
+		label(key.x-25,key.y+5,"Пульт",15)
+		label(111,194+y0,"Пульт · E",12)
+	if cooldown>0:
+		box(center-156,80,312,43,"081527ee")
+		label(center-143,107,"Пресс! Сдвинь удары ближе друг к другу",13)
 	for i in 4:
+		if panel and i!=3:
+			continue
 		var p = controls()[i]
 		var radius = [33,33,39,17][i]
 		draw_circle(p,radius,Color("137277ed") if held.values().has(i) else Color("082538eb"))

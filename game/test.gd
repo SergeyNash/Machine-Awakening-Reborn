@@ -9,6 +9,39 @@ func run():
 	for i in 8:
 		await physics_frame
 	var m = room.music
+	var total = 0
+	var viable = 0
+	for mask in 256:
+		if room.count_bits(mask)!=3:
+			continue
+		total += 1
+		m.pattern = mask
+		var clearance = []
+		for frame in 180:
+			m.clock = -1
+			m.sample_clock(frame/60.0,0)
+			clearance.append(141+117*m.lift<=232)
+		var windows = 0
+		for start in 180:
+			var safe = true
+			for k in ceili(262.0*60/215):
+				if not clearance[(start+k)%180]:
+					safe = false
+					break
+			if safe:
+				windows += 1
+		if windows:
+			viable += 1
+		if mask==73 or mask==7:
+			print("mask ",mask," safe frames ",windows)
+		if (mask==73 and windows>0) or (mask==7 and windows<10):
+			quit(12)
+			return
+	print("Patterns ",total," viable ",viable)
+	m.skipped=0
+	m.max_late=0
+	m.change(73)
+	m.skipped = 0
 	var events = []
 	m.beat.connect(func(i,hit): events.append([i,hit]))
 	for frame in 18000:
@@ -31,6 +64,7 @@ func run():
 	m.cursor=-1
 	m.previous=0
 	m.loops=0
+	m.change(0)
 	var keys = room.controls()
 	room.touch(0,keys[1],true)
 	room.touch(1,keys[2],true)
@@ -51,15 +85,66 @@ func run():
 		return
 	room.touch(0,keys[1],true)
 	room.touch(0,keys[1],true)
-	for i in 660:
-		if room.bot.is_on_floor():
-			room.touch(1,keys[2],true)
-			room.touch(1,keys[2],false)
+	for i in 90:
+		await physics_frame
+	if room.bot.position.x>279 or room.deaths:
+		quit(8)
+		return
+	room.touch(0,keys[0],true)
+	for i in 35:
+		await physics_frame
+	room.touch(0,keys[0],false)
+	room.open_panel()
+	for i in [0,3,6,7]:
+		room.edit(i)
+	if room.draft!=73 or not room.panel:
+		quit(9)
+		return
+	room.edit(9)
+	room.edit(11)
+	if m.pattern!=0 or room.active!=0:
+		quit(10)
+		return
+	room.open_panel()
+	for i in [0,3,6,10]:
+		room.edit(i)
+	m.sample_clock(2.9,0)
+	m.sample_clock(0.01,0)
+	room.update_press()
+	m.stream_paused = true
+	room.touch(0,keys[1],true)
+	m.stream_paused = true
+	for i in 180:
+		m.sample_clock(i/60.0,0)
+		await physics_frame
+		if room.deaths:
+			break
+	if room.deaths!=1 or room.active!=73:
+		quit(11)
+		return
+	for i in 55:
+		await physics_frame
+	room.open_panel()
+	for i in [8,0,1,2,10]:
+		room.edit(i)
+	m.sample_clock(2.99,0)
+	m.sample_clock(0.01,0)
+	room.update_press()
+	room.touch(0,keys[1],true)
+	m.stream_paused = true
+	for i in 720:
+		if i<46:
+			room.held.clear()
+		elif i==46:
+			room.held[0]=1
+		m.sample_clock((i%180)/60.0,0)
+		if room.passed and room.bot.is_on_floor():
+			room.jump=0.13
 		await physics_frame
 		if room.won:
 			break
-	print("Door ",room.won," ",room.bot.position)
-	var ok = room.won
+	print("Door ",room.won," ",room.bot.position," deaths ",room.deaths)
+	var ok = room.won and room.deaths==1
 	room.music.stop()
 	room.sound.stop()
 	room.queue_free()

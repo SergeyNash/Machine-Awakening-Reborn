@@ -10,10 +10,15 @@ func capture():
 		await process_frame
 	await RenderingServer.frame_post_draw
 	var err = root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../build/workshop.png").simplify_path())
-	room.open_panel()
-	room.draft = 73
-	room.edit(9)
-	await create_timer(0.55).timeout
+	room.pause_game()
+	await process_frame
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../build/workshop-panel.png").simplify_path())
+	root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../build/workshop-models.png").simplify_path())
+	room.stopped = false
+	for i in 3:
+		room.model = i
+		await physics_frame
+		await process_frame
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(ProjectSettings.globalize_path("res://").path_join("../build/workshop-%d.png" % i).simplify_path())
 	quit(err)

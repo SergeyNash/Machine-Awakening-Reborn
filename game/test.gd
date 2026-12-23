@@ -76,6 +76,14 @@ func run():
 		return
 	room.pause_game()
 	var frozen = m.clock
+	var origin = room.bot.position
+	for i in [1,2,0]:
+		room.touch(8,room.card(i).get_center(),true)
+		await physics_frame
+		if room.model!=i or not room.stopped or room.bot.position!=origin or m.clock!=frozen:
+			quit(15)
+			return
+	print("Three robot choices OK")
 	await physics_frame
 	if not m.stream_paused or frozen != m.clock:
 		quit(7)

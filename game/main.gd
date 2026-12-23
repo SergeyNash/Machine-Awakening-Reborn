@@ -130,6 +130,9 @@ var hall: Texture2D = preload("res://hall.webp")
 var light: Texture2D
 
 func _ready():
+	var cfg := ConfigFile.new()
+	if cfg.load("user://robot.cfg")==OK:
+		model = clampi(int(cfg.get_value("visual","robot",0)),0,2)
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	var image := Image.create(64,64,false,Image.FORMAT_RGBA8)
 	for y in 64:
@@ -191,6 +194,11 @@ func touch(id, pos, down):
 	held.erase(id)
 	if not down:
 		return
+	if stopped and not won:
+		for i in 3:
+			if card(i).has_point(pos):
+				choose(i)
+				return
 	if stopped or won:
 		if won:
 			get_tree().reload_current_scene()
@@ -237,6 +245,9 @@ func _input(e):
 	elif e is InputEventKey and not e.echo:
 		held.erase(e.keycode+100)
 		if not e.pressed:
+			return
+		if stopped and not won and e.keycode>=KEY_1 and e.keycode<=KEY_3:
+			choose(e.keycode-KEY_1)
 			return
 		if stopped or won:
 			touch(-1,Vector2.ZERO,true)
@@ -368,7 +379,7 @@ func _draw():
 	for k in 11:
 		draw_rect(Rect2(0,k*5,s.x,5),Color(0.005,0.045,0.092,0.94-k*0.077))
 	label(inset,19,"РЕМЦЕХ   /   01" if fx else "РЕМЦЕХ   /   ЭКО",14)
-	label(inset,35,"0.4.1   ·   "+BUILD,10)
+	label(inset,35,"0.4.2   ·   "+BUILD,10)
 	var center := roundi(s.x/2)
 	for i in 8:
 		var x := center-104+i*26
@@ -434,7 +445,9 @@ func _draw():
 			var v = [Vector2.LEFT,Vector2.RIGHT,Vector2.UP][i]
 			for signum in [-1,1]:
 				draw_line(p+v*8,p-v*6+v.orthogonal()*11*signum,Color("cbffff"),3,true)
-	if stopped or won:
+	if stopped and not won:
+		selection(s)
+	elif won:
 		box(0,0,s.x,s.y,"021021dc")
 		label(s.x/2-76,s.y/2-8,"ЦЕХ ПРОЙДЕН" if won else "ПАУЗА",20)
 		label(s.x/2-103,s.y/2+24,"Коснись, чтобы повторить" if won else "Коснись, чтобы продолжить",14)
@@ -657,51 +670,59 @@ func steel(r:Rect2):
 		if fx:
 			halo(Vector2(i+26,y+19),22,Color("00bbdf"))
 
+const ATLAS = preload("res://robots.png")
+const NAMES = ["Мастер","Искра","Клёпка"]
+var model := 0
+
 func avatar():
-	var walk := bot.is_on_floor() and absf(bot.velocity.x)>3
-	var air := not bot.is_on_floor()
-	var swing := sin(elapsed*22) if walk else 0.0
-	var bob := roundi(absf(swing)*2+land*24)
-	for side in [-1,1]:
-		var foot: int = side*(5+roundi(swing*3))
-		var up := (4 if side==1 else 0) if air else maxi(0,roundi(side*swing*5))
-		box(foot-3,6,6,8-up,"31516a")
-		box(foot-4,10-up,10,6,"04101c")
-		box(foot-3,10-up,8,4,"b1ccdf")
-		box(foot-2,10-up,5,2,"ffffff")
-	for i in 18:
-		var dy := roundi(sin(i*0.36-elapsed*11)*i*0.16+i*(0.0 if walk else 0.39))
-		box(-8-i,dy+bob-3,2,5,"ce361d")
-		box(-8-i,dy+bob-3,2,2,"ff922a")
-	beam(-10,bob-1,19,13,"89a7b9")
-	box(-4,bob+3,10,6,"e8fafa")
-	box(-2,bob+4,4,3,"167b9b")
-	box(-12,bob+2,7,7,"42657a")
-	box(-11,bob+2,5,5,"e0fcff")
-	box(-10,bob-3,21,5,"df4b19")
-	box(-9,bob-3,19,2,"ffaf38")
-	var visor = [
-		"     kkkkkkkkkk    ",
-		"   kkwwwwwwwwwwkk  ",
-		"  kwwwwoooowwwwwwk ",
-		" kwwwwoorrrssssswwk",
-		" kwsswosskkkkkkkswk",
-		"kskkksokknnnnnnnnkk",
-		"kkrrrkkknnaannnnaak",
-		"kroyyrkknnccnnnncck",
-		"krywyrkknnccnnnncck",
-		"kroyyrkknnccnnnncck",
-		"kkrrrkkknnaannnnaak",
-		" kkkkssskkkkkkkkkk ",
-		"  ksswwwwwwwwwwwsk ",
-		"   kkksssssssskkk  ",
-		"      kkkkkkkk     "]
-	var palette = {"w":"f6fbff","s":"83adc7","k":"071328","o":"ff8a21","r":"ad4021","n":"072e43","a":"08abcf","c":"8cffff","y":"ffd150"}
-	for row in visor.size():
-		for col in visor[row].length():
-			var sym = visor[row][col]
-			if sym!=" ":
-				if sym=="c" and fmod(elapsed,4.2)<0.11 and row!=8:
-					sym="n"
-				box(-12+col*1.5,bob-23+row*1.5,1.55,1.55,palette[sym])
-	glow(8,bob-10,11,"32efff58")
+	var frame := 0
+	if not bot.is_on_floor():
+		frame = 12 if bot.velocity.y < 0 else 13
+	elif land>0:
+		frame = 14 if land>0.045 else 15
+	elif absf(bot.velocity.x)>3:
+		frame = 4+int(elapsed*18)%8
+	elif fmod(elapsed,4.2)>4.08:
+		frame = 3
+	else:
+		frame = [0,1,2,1][int(elapsed*4)%4]
+	if bot.is_on_floor():
+		box(-13,14,26,2,"020919ac")
+	draw_texture_rect_region(ATLAS,Rect2(-40,-37,64,56),Rect2(64*frame,56*model,64,56))
+	if frame!=3:
+		glow(6,-13,9,"21efff42")
+
+func card(i:int) -> Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x/2-278+i*190,s.y/2-99,176,194)
+
+func choose(i:int):
+	model = i
+	var cfg := ConfigFile.new()
+	cfg.set_value("visual","robot",i)
+	cfg.save("user://robot.cfg")
+	queue_redraw()
+
+func centered(x,y,width,msg,size,tint):
+	draw_string(ThemeDB.fallback_font,Vector2(x,y),msg,HORIZONTAL_ALIGNMENT_CENTER,width,size,Color(tint))
+
+func selection(s):
+	box(0,0,s.x,s.y,"020d1de8")
+	centered(0,s.y/2-121,s.x,"ПАУЗА    /    ВЫБОР РОБОТА",17,"d6fffc")
+	for i in 3:
+		var r := card(i)
+		var x := r.position.x
+		var y := r.position.y
+		var selected := model==i
+		draw_rect(r,Color("0c3747" if selected else "081e32"))
+		draw_rect(r,Color("57f7ed" if selected else "28546b"),false,2)
+		for n in 8:
+			box(x+8+n*21,y+30,1,112,"71e9ee0d")
+		for n in 6:
+			box(x+6,y+34+n*21,164,1,"71e9ee0d")
+		centered(x,y+21,176,"0"+str(i+1)+"   /   "+NAMES[i].to_upper(),13,"8ef9f2" if selected else "9fbdd0")
+		glow(x+94,y+101,72,"06cdb933")
+		draw_texture_rect_region(ATLAS,Rect2(x+2,y+22,160,140),Rect2(0,56*i,64,56))
+		box(x+14,y+152,148,2,"55f5ea" if selected else "295872")
+		centered(x,y+178,176,"ВЫБРАН" if selected else "Выбрать",12,"ffbc48" if selected else "b1d6e5")
+	centered(0,s.y/2+131,s.x,"Коснись за пределами карточек, чтобы продолжить",13,"cbf6fb")

@@ -1,0 +1,86 @@
+extends AudioStreamPlayer
+
+signal beat(index: int, strike: bool)
+const RATE = 24000
+const N = 9000 # eighth notes at 80 BPM
+const STEP = float(N)/RATE
+const PERIOD = STEP*8
+const MASK = 0b01001001
+const NOTES = [55.0,82.407,110.0,130.813,73.416,110.0,98.0,82.407]
+var cursor := -1
+var phase := 0.0
+var lift := 0.0
+var latency := 0.0
+var clock := -1.0
+var loops := 0
+var previous := 0.0
+var diagnostics := false
+var started := false
+var max_late := 0.0
+var skipped := 0
+
+func hit(i:int) -> bool:
+	return (MASK & (1 << posmod(i,8))) != 0
+
+func metal(t:float) -> float:
+	return 0.20*exp(-19*t)*(sin(TAU*377*t)+0.7*sin(TAU*913*t)+0.45*sin(TAU*1491*t))+0.22*exp(-28*t)*sin(TAU*(122*t+1.1*(1-exp(-65*t))))
+
+func _ready():
+	playback_type = AudioServer.PLAYBACK_TYPE_STREAM
+	var pcm := PackedByteArray()
+	pcm.resize(16*N)
+	for i in 8:
+		for j in N:
+			var t := float(j)/RATE
+			var a: float = TAU*NOTES[i]*t
+			var bass := (sin(a)+0.28*sin(2*a))*exp(-7*t)*minf(1,t*120)
+			var bell := sin(4*a+0.8*sin(6*a))*exp(-10*t)*minf(1,t*240)
+			var sample := 0.22*bass+0.085*bell
+			if hit(i):
+				sample += metal(t)
+			pcm.encode_s16((i*N+j)*2,int(sample*30000*minf(1,(N-j)/180.0)))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = RATE
+	wav.data = pcm
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_end = N*8
+	stream = wav
+
+func resume_music():
+	if started and not stream_paused:
+		return
+	latency = AudioServer.get_output_latency()
+	if not started:
+		started = true
+		play()
+	else:
+		stream_paused = false
+
+func tick():
+	if started and not stream_paused:
+		sample_clock(get_playback_position(), AudioServer.get_time_since_last_mix()-latency)
+
+func sample_clock(position:float, correction:float):
+	if previous-position > PERIOD/2:
+		loops += 1
+	previous = position
+	var now := loops*PERIOD + position + correction
+	if now < 0 or now <= clock:
+		return
+	clock = now
+	var next := floori(clock/STEP)
+	phase = clock/STEP-next
+	if next != cursor:
+		skipped += maxi(0,next-cursor-1)
+		cursor = next
+		max_late = maxf(max_late,phase*STEP)
+		beat.emit(cursor,hit(cursor))
+		if diagnostics:
+			print("clock=",clock," step=",cursor%8+1," hit=",hit(cursor)," late_ms=",phase*STEP*1000)
+	# Maximum extension at the audio transient. Pre-roll on the preceding step.
+	lift = 0.0
+	if hit(cursor):
+		lift = 1.0-smoothstep(0.13,0.78,phase)
+	elif hit(cursor+1):
+		lift = smoothstep(0.72,1.0,phase)

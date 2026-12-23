@@ -2,6 +2,7 @@ extends Node2D
 
 const BUILD = "dev"
 const LEDGES = [Rect2(0,262,1900,110),Rect2(310,213,122,16),Rect2(495,166,135,16),Rect2(732,205,105,16),Rect2(982,212,105,16),Rect2(1150,159,115,16),Rect2(1330,117,129,16),Rect2(1540,172,100,16),Rect2(1700,216,190,16)]
+var music := preload("res://transport.gd").new()
 var bot := CharacterBody2D.new()
 var held := {}
 var jump := 0.0
@@ -15,6 +16,7 @@ var sound := AudioStreamPlayer.new()
 var inset := 12.0
 
 func _ready():
+	add_child(music)
 	for rect in LEDGES:
 		var floor_body := StaticBody2D.new()
 		add_child(floor_body)
@@ -49,6 +51,8 @@ func controls():
 
 func pause_game():
 	stopped = true
+	music.stream_paused = true
+	sound.stop()
 	held.clear()
 	jump = 0
 
@@ -64,6 +68,11 @@ func touch(id, pos, down):
 		if won:
 			get_tree().reload_current_scene()
 		stopped = false
+		music.resume_music()
+		return
+	music.resume_music()
+	if pos.y < 45 and absf(pos.x-get_viewport_rect().size.x/2)<114:
+		music.diagnostics = not music.diagnostics
 		return
 	var buttons = controls()
 	for i in 4:
@@ -88,6 +97,7 @@ func _input(e):
 		if stopped or won:
 			touch(-1,Vector2.ZERO,true)
 			return
+		music.resume_music()
 		match e.keycode:
 			KEY_LEFT,KEY_A: held[e.keycode+100] = 0
 			KEY_RIGHT,KEY_D: held[e.keycode+100] = 1
@@ -98,6 +108,7 @@ func _physics_process(dt):
 	queue_redraw()
 	if stopped or won:
 		return
+	music.tick()
 	elapsed += dt
 	var direction := int(held.values().has(1))-int(held.values().has(0))
 	if direction:
@@ -116,6 +127,9 @@ func _physics_process(dt):
 	var w := get_viewport_rect().size.x
 	scroll = lerpf(scroll,clampf(bot.position.x-w*0.39,0,maxf(0,1900-w)),1-exp(-8*dt))
 	won = bot.position.x > 1780 and bot.position.y < 205 and bot.is_on_floor()
+
+	if won:
+		music.stream_paused = true
 
 func box(x,y,w,h,color):
 	draw_rect(Rect2(x,y,w,h),Color(color))
@@ -151,6 +165,25 @@ func _draw():
 			box(x+134,k,15,28,"a04b27")
 			box(x+138,k,7,26,"ffca65")
 	draw_set_transform(Vector2(-roundf(scroll),y0))
+	# Non-solid demonstration on the rear production line.
+	for x in [242,686,920,1489]:
+		var y := 113+roundi(117*music.lift)
+		box(x-36,44,72,29,"071421")
+		box(x-31,49,62,4,"426780")
+		box(x-14,70,28,y-70,"153549")
+		box(x-7,70,6,y-70,"5898a7")
+		box(x-40,y,80,28,"05132a")
+		box(x-36,y+3,72,9,"36627b")
+		for n in 6:
+			draw_line(Vector2(x-36+n*12,y+23),Vector2(x-28+n*12,y+14),Color("ffb448"),5)
+		box(x-42,258,84,4,"ffb43d" if music.lift>0.95 else "407383")
+		if music.cursor>=0 and music.hit(music.cursor) and music.phase<0.24:
+			box(x-40,255,80,5,"fffad9")
+			for side in [-1,1]:
+				for n in 4:
+					var v := Vector2(side*(35+6*n),-25+n*6)
+					var origin := Vector2(x+side*35,256)
+					draw_line(origin+v*music.phase*3,origin+v*(music.phase*3+0.15),Color("ffcb58"),2)
 	box(1760,139,92,77,"051629")
 	box(1767,146,78,70,"147079")
 	box(1772,150,68,66,"061929")
@@ -182,9 +215,24 @@ func _draw():
 	draw_set_transform(Vector2.ZERO)
 	box(0,0,s.x,44,"041325df")
 	label(inset,19,"РЕМЦЕХ   /   01",14)
-	label(inset,35,"0.1   ·   "+BUILD,10)
-	box(s.x*0.38,20,s.x*0.3,4,"204258")
-	box(s.x*0.38,20,s.x*0.3*bot.position.x/1800,4,"ffb244")
+	label(inset,35,"0.2   ·   "+BUILD,10)
+	var center := roundi(s.x/2)
+	for i in 8:
+		var x := center-104+i*26
+		var active := music.cursor>=0 and music.cursor%8==i
+		box(x,8,22,25,"ffb339" if music.hit(i) else "215063")
+		box(x+2,10,18,21,"10646b" if active else "091d30")
+		label(x+7,25,str(i+1),12)
+		if active:
+			box(x,35,22,4,"faffff")
+			if music.hit(i) and music.phase<0.24:
+				box(x,6,22,4,"ffffff")
+	if music.diagnostics:
+		box(center-153,45,306,25,"021424ed")
+		label(center-145,62,"Цикл %d   Вывод %d мс   Опозд. %d мс   Пропуск %d" % [music.cursor/8+1,music.latency*1000,music.max_late*1000,music.skipped],11)
+	elif not music.started:
+		box(center-107,49,214,24,"041325ef")
+		label(center-93,65,"Коснись, чтобы включить ритм",12)
 	for i in 4:
 		var p = controls()[i]
 		var radius = [33,33,39,17][i]

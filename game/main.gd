@@ -342,6 +342,7 @@ func _draw():
 	box(0,0,s.x,s.y,"041323")
 	skyline(s,y0)
 	draw_set_transform(Vector2(s.x*0.5-308,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
+	gantry()
 	for gate in GATES:
 		bridge_art(gate)
 	mist(266,240)
@@ -370,16 +371,18 @@ func _draw():
 		box(x,y,r.size.x,2,"c0ffff")
 		for i in range(int(x)+12,int(r.end.x)-28,88):
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
+	shadows()
 	if panel:
 		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-308,8),0,Vector2(face*0.75,0.75))
 	else:
 		draw_set_transform(bot.position.round()-Vector2(roundf(scroll),-y0),0,Vector2(face,1))
 	avatar()
+	rim_light()
 	draw_set_transform(Vector2.ZERO)
 	for k in 11:
 		draw_rect(Rect2(0,k*5,s.x,5),Color(0.005,0.045,0.092,0.94-k*0.077))
 	label(inset,19,"РЕМЦЕХ   /   01" if fx else "РЕМЦЕХ   /   ЭКО",14)
-	label(inset,35,"0.4.2   ·   "+BUILD,10)
+	label(inset,35,"0.4.4   ·   "+BUILD,10)
 	var center := roundi(s.x/2)
 	for i in 8:
 		var x := center-104+i*26
@@ -504,6 +507,7 @@ func alloy(x,y,w,h):
 		var n := (int(x)+k*17)%19
 		box(x+k,y+3,2+(n%4),h-6,"a1dcff18" if n%2 else "00081e32")
 		box(x+k,y+2+n%(int(h)-5),2,1,"82b2c688")
+	patina(x,y,w,h)
 	for u in [x+3,x+w-6]:
 		for v in [y+3,y+h-6]:
 			box(u,v,3,3,"081329")
@@ -513,8 +517,86 @@ func chrome(x,y,w,h):
 	var tones = ["060b1e","26415e","597893","253855","4d6c90","a1d9e3","e2ffff","8aaaaf","657894","394563","162038","593f40","f09043","0d1d32"]
 	for i in 14:
 		box(x+floori(i*w/14.0),y,ceili(w/14.0),h,tones[i])
+	patina(x,y,w,h,0.55)
+	if fx:
+		var shine: float = y+h*(0.32+0.29*sin(2.4*elapsed+x*0.04))
+		draw_texture_rect(light,Rect2(x-w/2,shine-22,w*2,44),false,Color("b1ecff6c"))
 	box(x,y,w,6,"020b21a0")
 	box(x,y+h-5,w,5,"090a26aa")
+
+const METAL = preload("res://foundry.png")
+
+func patina(x,y,w,h,opacity=1.0):
+	draw_texture_rect_region(METAL,Rect2(x,y,w,h),Rect2(posmod(int(x),maxi(1,256-int(w))),256+posmod(int(y),maxi(1,256-int(h))),w,h),Color(1,1,1,opacity))
+
+func rim_light():
+	if not fx:
+		return
+	var travel := 113.0+117*extension
+	var lamp_pos := Vector2(410,travel+28)
+	var warm := clampf(1.0-bot.position.distance_to(lamp_pos)/192.0,0,1)
+	var cyan := clampf(1.0-absf(bot.position.x-160)/100,0,1)
+	if warm>0 or cyan>0:
+		var tint := Color("44fffc").lerp(Color("ff9c36"),warm/maxf(0.01,warm+cyan))
+		tint.a = 0.19*(warm+cyan)
+		draw_texture_rect(light,Rect2(-27,-41,60,60),false,tint)
+
+func shaft(x,y,dx,length,span,tint):
+	for n in 5:
+		var left := Vector2(x+n*4,y)
+		var right := left+Vector2(span-n*3,0)
+		draw_colored_polygon(PackedVector2Array([left,right,right+Vector2(dx+35,length),left+Vector2(dx,length)]),tint)
+
+func gantry():
+	for x in [0,566,947,1390,1755]:
+		var y := 262 if x!=1755 else 216
+		var length := 52 if x==0 else 89
+		for i in [0,length/2,length]:
+			box(x+i-1,y-31,5,31,"071229")
+			box(x+i,y-29,2,28,"d48336")
+			box(x+i,y-29,1,22,"ffcf73")
+			box(x+i-2,y-7,7,7,"16385c")
+		for h in [16,31]:
+			box(x-1,y-h-1,length+4,5,"071229")
+			box(x,y-h,length+2,2,"ee9337")
+			box(x,y-h,length+2,1,"fff0a5")
+	for x in [2,637,1078,1417,1818]:
+		box(x-3,0,42,110,"081122")
+		chrome(x,0,36,101)
+		for y in [35,78]:
+			alloy(x-4,y,44,17)
+		lamp(x+8,95,20,"ff8f2d")
+		if fx:
+			shaft(x+6,100,-36,160,20,Color("ffbb5507"))
+	for j in 3:
+		var x := 694+j*449
+		draw_polyline(PackedVector2Array([Vector2(x-54,0),Vector2(x-54,66),Vector2(x-26,92),Vector2(x+194,92),Vector2(x+228,58),Vector2(x+228,0)]),Color("031020"),12)
+		for i in 6:
+			box(x+i*32,89,29,2,"43627b")
+		if passed:
+			lamp(x+59,93,42,"60ffde")
+
+func shadows():
+	if not fx:
+		return
+	var d := 0.2+0.8*extension
+	for n in 4:
+		var x := 283+n*8
+		draw_rect(Rect2(x,262,254-16*n,28*d),Color(0,0.015,0.05,0.13*d))
+	for i in 10:
+		var x := LEFT+6+i*24
+		var pulse := maxf(0,1-music.phase*4) if music.hit(music.cursor) else 0.0
+		var ink := Color(1,0.39+0.27*pulse,0.09,0.16+d*0.49)
+		draw_texture_rect(light,Rect2(x-9,248,34,32+19*d),false,ink)
+		draw_rect(Rect2(x,262,13,2),ink)
+	var floor_y := 262.0
+	for r in LEDGES:
+		if bot.position.x>=r.position.x and bot.position.x<=r.end.x and bot.position.y+13<=r.position.y:
+			floor_y = minf(floor_y,r.position.y)
+	var height := maxf(0,floor_y-bot.position.y-15)
+	var stretch := clampf((bot.position.x-410)/110,-1,1)*height*0.18
+	var shadow := Color(0.0,0.02,0.06,0.94-height*0.006)
+	draw_texture_rect(light,Rect2(bot.position.x-23+stretch,floor_y-5,46,12),false,shadow)
 
 func skyline(s,y0):
 	var w := 824.0
@@ -522,41 +604,36 @@ func skyline(s,y0):
 	draw_set_transform(Vector2(-offset,y0))
 	for i in range(ceili((s.x+offset)/w)):
 		draw_texture_rect(hall,Rect2(i*w+(w if i%2 else 0),-26,-w if i%2 else w,412),false)
-	box(0,-26,s.x+offset,420,"04112736")
-	draw_set_transform(Vector2(-roundf(scroll*0.59),y0))
+	box(0,-26,s.x+offset,420,"04112749")
+	if fx:
+		for i in 3:
+			shaft(185+i*370,0,64+sin(elapsed*0.36)*9,265,50,Color("3efff908"))
+	var drift := roundf(scroll*0.59)
 	for j in 3:
-		var hub := Vector2(91+690*j,156)
-		if hub.x>scroll*0.59+s.x+124 or hub.x<scroll*0.59-124:
+		var hub := Vector2(82+690*j-drift,151+y0)
+		if hub.x>s.x+132 or hub.x< -132:
 			continue
-		for ring in [[115,"061025"],[112,"26476c"],[107,"0c233c"],[101,"030c1b"],[96,"077887"]]:
-			draw_circle(hub,ring[0],Color(ring[1]))
-		for n in 14:
-			draw_circle(hub,93-n*5,Color("3affdf17"))
-		for i in 10:
-			var v := Vector2.RIGHT.rotated(i*TAU/10+elapsed*0.39)
-			draw_colored_polygon(PackedVector2Array([hub+v*16,hub+v.rotated(0.13)*96,hub+v.rotated(0.46)*96,hub+v.rotated(0.55)*16]),Color("062339"))
-			draw_line(hub+v*17,hub+v.rotated(0.13)*95,Color("276278"),2)
-		for i in 48:
-			var a := i*TAU/48
-			var p := hub+Vector2.RIGHT.rotated(a)*108
-			draw_arc(hub,110,a,a+0.12,5,Color("39597a" if i%3 else "1a355a"),6)
-			draw_arc(hub,113,a,a+0.117,4,Color("769bbb"),1)
-			draw_line(p,p+Vector2.RIGHT.rotated(a)*5,Color("081224"),2)
-			if i%12==5:
-				draw_arc(hub,101,a,a+0.26,9,Color("ffa336"),3)
-				halo(p,20,Color.ORANGE)
-		for ring in [[23,"040c20"],[20,"386689"],[17,"08243a"],[11,"156074"]]:
-			draw_circle(hub,ring[0],Color(ring[1]))
-		for n in 8:
-			var bolt := hub+Vector2.RIGHT.rotated(n*PI/4)*16
-			box(bolt.x,bolt.y,2,2,"73b7cb")
-		glow(hub.x,hub.y,100,"22fff74a")
+		draw_set_transform(hub)
+		draw_texture_rect_region(METAL,Rect2(-128,-128,256,256),Rect2(0,0,256,256))
+		var angle := elapsed*0.45
+		draw_set_transform(hub,angle)
+		draw_texture_rect_region(METAL,Rect2(-128,-128,256,256),Rect2(256,0,256,256))
+		draw_set_transform(hub)
+		glow(0,0,96,"1afff530")
+		if fx:
+			for n in 5:
+				var p := Vector2.RIGHT.rotated((n-0.05)*TAU/5)*102
+				glow(p.x,p.y,25,"ff8c2c9f")
+			for n in 10:
+				var a := angle+n*TAU/10
+				draw_arc(Vector2.ZERO,90,a,a+0.19,7,Color(0.42,1,1,0.13+0.11*cos(a)),1)
+	draw_set_transform(Vector2(-drift,y0))
 	for i in 3:
 		draw_arc(Vector2(282,-108-i*9),164,0.3,2.77,42,Color("020919"),3+i)
 	if fx:
-		for i in 46:
+		for i in 60:
 			var pos := Vector2(fmod(i*129+elapsed*8,s.x),fposmod(i*73-elapsed*15,285))
-			draw_rect(Rect2(pos+Vector2(roundf(scroll*0.59),0),Vector2(2,2)),Color("afffff86"))
+			draw_rect(Rect2(pos+Vector2(drift,0),Vector2(2,2)),Color("afffff86"))
 
 func machine():
 	var power := "47ffdc" if active else "ff951b"
@@ -579,12 +656,26 @@ func machine():
 		var yy := 205+roundi(3*sin(elapsed*4))
 		draw_polyline(PackedVector2Array([Vector2(153,yy),Vector2(160,yy+6),Vector2(167,yy)]),Color("ffb52e"),3)
 	var py := 113+roundi(117*extension)
+	for side in [-1,1]:
+		var u: int = 410+side*94
+		var pipe := PackedVector2Array([Vector2(u,20),Vector2(u+side*35,50),Vector2(u+side*35,py-42),Vector2(u,py-16)])
+		draw_polyline(pipe,Color("051120"),9)
+		draw_polyline(pipe,Color("3b5c78"),3)
+		draw_polyline(pipe,Color("71503b"),1)
+		for h in [59,py-51]:
+			box(u+side*35-5,h,10,5,"142332")
+			box(u+side*35-5,h,10,1,"ffad51")
 	for x in [316,410,504]:
 		var w := 54 if x==410 else 21
 		chrome(x-w/2,50,w,py-50)
 		alloy(x-w/2-9,0,w+18,75)
 		alloy(x-w/2-4,70,w+8,15)
 		alloy(x-w/2-5,py-27,w+10,19)
+		for y in [42,58]:
+			alloy(x-w/2-12,y,w+24,14)
+		box(x-5,8,10,27,"0a0b14")
+		for i in 3:
+			box(x-3,10+i*8,6,6,power)
 		lamp(x-8,80,16,power)
 		lamp(x-8,py-15,16,power)
 		for k in range(88,py-27,27):
@@ -599,13 +690,18 @@ func machine():
 		var x := LEFT+2+i*24
 		for n in 14:
 			box(x+12-n,py+11+n,12,1,"ff5321" if warn else ("ffbe2d" if n<9 else "ed8820"))
+	patina(LEFT,py+10,244,18,0.9)
 	for i in 10:
 		lamp(LEFT+6+i*24,py+27,13,"ff6b15" if warn else "ffa126")
-	if extension>0.95 and music.pattern and fx:
+	if music.hit(music.cursor) and music.phase<0.7 and fx:
 		for i in 22:
+			var t := music.phase*0.375
 			var a := Vector2(LEFT+i*11,257)
-			var b := Vector2(sin(i*57)*18,-12-i%5*4)
-			draw_line(a+b*music.phase*6,a+b*(music.phase*6+0.3),Color("ffcc67"),2)
+			var v := Vector2(sin(i*57)*140,-85-i%6*28)
+			var p := a+v*t+Vector2(0,650*t*t)
+			if p.y<260:
+				draw_line(p,p+(v+Vector2(0,1300*t))*0.021,Color("ffdf73"),1.4)
+				glow(p.x,p.y,7,"ff7a0cb0")
 		glow(410,256,105,"ff9e38ae")
 	if active and not panel and not passed and cooldown<=0:
 		box(75,73,230,23,"02101fdf")
@@ -617,7 +713,8 @@ func mist(x,y):
 	for i in 12:
 		var age := fmod(i/12.0+elapsed*0.47,1.0)
 		var p := Vector2(x+sin(i*31+age*4)*age*23,y-age*62)
-		draw_circle(p,3+age*12,Color(0.63,0.92,1,0.17*(1-age)))
+		var radius := 7+age*20
+		draw_texture_rect_region(METAL,Rect2(p-Vector2.ONE*radius,Vector2.ONE*radius*2),Rect2(256,256,256,256),Color(0.92,1,1,(0.53+extension*0.15)*(1-age)))
 
 func bridge_art(gate:Vector2):
 	var t := gate_phase(gate)
@@ -661,6 +758,9 @@ func steel(r:Rect2):
 			var b := Vector2(i+58-flip*58,y+71)
 			draw_line(a,b,Color("183047"),7)
 			draw_line(a,b,Color("315471"),2)
+		patina(i,y+22,58,50,0.65)
+		for h in [29,49,65]:
+			box(i+2,y+h,6,3,"275675")
 		beam(i,y+17,12,74,"23405a")
 		beam(i,y+78,60,13,"142f44")
 		alloy(i-2,y+18,16,14)
@@ -688,7 +788,14 @@ func avatar():
 		frame = [0,1,2,1][int(elapsed*4)%4]
 	if bot.is_on_floor():
 		box(-13,14,26,2,"020919ac")
-	draw_texture_rect_region(ATLAS,Rect2(-40,-37,64,56),Rect2(64*frame,56*model,64,56))
+	var source := Rect2(64*frame,56*model,64,56)
+	var warmth := clampf(1.0-bot.position.distance_to(Vector2(410,141+117*extension))/185,0,1)
+	var tint := Color("d3f6ff").lerp(Color("ffcb96"),warmth) if fx else Color.WHITE
+	if fx:
+		draw_texture_rect_region(ATLAS,Rect2(-41,-38,64,56),source,Color("51dfff99") if warmth<0.42 else Color("ff9b53cc"))
+		if bot.is_on_floor():
+			draw_texture_rect_region(ATLAS,Rect2(-40,16,64,-13),source,Color(0.55,0.83,1,0.21))
+	draw_texture_rect_region(ATLAS,Rect2(-40,-37,64,56),source,tint)
 	if frame!=3:
 		glow(6,-13,9,"21efff42")
 

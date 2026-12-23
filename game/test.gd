@@ -98,7 +98,11 @@ func run():
 	if not room.held.is_empty():
 		quit(2)
 		return
-	room.touch(0,keys[1],true)
+	for i in [0,1,0,1,2]:
+		room.touch(0,room.pause_action(i).get_center(),true)
+	if room.stopped or not room.fx or m.diagnostics:
+		quit(18)
+		return
 	room.touch(0,keys[1],true)
 	for i in 90:
 		await physics_frame
@@ -111,18 +115,22 @@ func run():
 	room.touch(0,keys[0],false)
 	room.open_panel()
 	for i in [0,3,6,7]:
-		room.edit(i)
+		room.touch(4,room.buttons()[i].get_center(),true)
 	if room.draft!=73 or not room.panel:
 		quit(9)
 		return
-	room.edit(9)
-	room.edit(11)
+	room.touch(3,room.buttons()[9].get_center(),true)
+	if not room.preview:
+		quit(19)
+		return
+	room.touch(4,room.buttons()[11].get_center(),true)
+	print("Panel touch and pause OK")
 	if m.pattern!=0 or room.active!=0:
 		quit(10)
 		return
 	room.open_panel()
 	for i in [0,3,6,10]:
-		room.edit(i)
+		room.touch(4,room.buttons()[i].get_center(),true)
 	m.sample_clock(2.9,0)
 	m.sample_clock(0.01,0)
 	room.update_press()
@@ -141,7 +149,7 @@ func run():
 		await physics_frame
 	room.open_panel()
 	for i in [8,0,1,2,10]:
-		room.edit(i)
+		room.touch(4,room.buttons()[i].get_center(),true)
 	m.sample_clock(2.99,0)
 	m.sample_clock(0.01,0)
 	room.update_press()

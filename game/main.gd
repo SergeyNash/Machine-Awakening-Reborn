@@ -65,14 +65,14 @@ func edit(n:int):
 
 func buttons():
 	var s := get_viewport_rect().size
-	var x := s.x/2-224
-	var y := s.y-112
+	var x := s.x/2-268
+	var y := s.y-111
 	var out := []
 	for i in 8:
-		out.append(Rect2(x+56*i,y,52,47))
+		out.append(Rect2(x+67*i,y,65,52))
 	for i in 3:
-		out.append(Rect2(x+150*i,y+53,146,46))
-	out.append(Rect2(x+452,y,46,47))
+		out.append(Rect2(x+28+160*i,y+55,158,48))
+	out.append(Rect2(x+492,y-41,44,41))
 	return out
 
 func update_press():
@@ -199,6 +199,14 @@ func touch(id, pos, down):
 			if card(i).has_point(pos):
 				choose(i)
 				return
+		if pause_action(0).has_point(pos):
+			fx = not fx
+			return
+		if pause_action(1).has_point(pos):
+			music.diagnostics = not music.diagnostics
+			return
+		if not pause_action(2).has_point(pos):
+			return
 	if stopped or won:
 		if won:
 			get_tree().reload_current_scene()
@@ -228,7 +236,7 @@ func touch(id, pos, down):
 		return
 	var buttons = controls()
 	for i in 4:
-		if pos.distance_to(buttons[i]) <= [39,39,45,24][i]:
+		if (i<2 and Rect2(buttons[i]-Vector2(39,34),Vector2(78,68)).has_point(pos)) or (i>=2 and pos.distance_to(buttons[i]) <= [39,39,45,24][i]):
 			if i == 3:
 				pause_game()
 			else:
@@ -250,11 +258,13 @@ func _input(e):
 			choose(e.keycode-KEY_1)
 			return
 		if stopped or won:
-			touch(-1,Vector2.ZERO,true)
+			touch(-1,pause_action(2).get_center(),true)
 			return
 		music.resume_music()
 		if panel:
-			if e.keycode == KEY_ESCAPE:
+			if e.keycode in [KEY_DELETE, KEY_BACKSPACE]:
+				edit(8)
+			elif e.keycode == KEY_ESCAPE:
 				edit(11)
 			elif e.keycode>=KEY_1 and e.keycode<=KEY_8:
 				edit(e.keycode-KEY_1)
@@ -401,75 +411,7 @@ func _draw():
 		avatar()
 		rim_light()
 	draw_set_transform(Vector2.ZERO)
-	for k in 11:
-		draw_rect(Rect2(0,k*5,s.x,5),Color(0.005,0.045,0.092,0.94-k*0.077))
-	label(inset,19,"РЕМЦЕХ   /   01" if fx else "РЕМЦЕХ   /   ЭКО",14)
-	label(inset,35,"0.4.5   ·   "+BUILD,10)
-	var center := roundi(s.x/2)
-	for i in 8:
-		var x := center-104+i*26
-		var active := music.cursor>=0 and music.cursor%8==i
-		box(x,8,22,25,"ffb339" if music.hit(i) else "215063")
-		box(x+2,10,18,21,"10646b" if active else "091d30")
-		label(x+7,25,str(i+1),12)
-		if active:
-			box(x,35,22,4,"faffff")
-			if music.hit(i) and music.phase<0.24:
-				box(x,6,22,4,"ffffff")
-	if music.diagnostics:
-		box(center-153,45,306,25,"021424ed")
-		label(center-145,62,"Цикл %d   Вывод %d мс   Опозд. %d мс   Пропуск %d" % [music.cursor/8+1,music.latency*1000,music.max_late*1000,music.skipped],11)
-	if panel:
-		var targets = buttons()
-		var count = count_bits(draft)
-		box(0,s.y-146,s.x,146,"041326fc")
-		box(0,s.y-146,s.x,2,"45dfd6")
-		label(center-224,s.y-122,"ПРЕСС   %d/3" % count,14)
-		label(center-108,s.y-122,hint if hint else "Оставь длинную паузу для прохода",12)
-		for i in targets.size():
-			var r = targets[i]
-			var on = (draft & (1<<i)) != 0 if i<8 else i==10 and count==3
-			draw_rect(r,Color("107570" if on else "102d40"))
-			draw_rect(r,Color("75fff1" if on else "386478"),false,2)
-			var title = str(i+1) if i<8 else ["Очистить","Стоп" if preview else "Слушать","Запустить","×"][i-8]
-			draw_string(ThemeDB.fallback_font,r.position+Vector2(0,29),title,HORIZONTAL_ALIGNMENT_CENTER,r.size.x,16,Color.WHITE)
-			if preview and i==music.cursor:
-				box(r.position.x,r.position.y,52,4,"ffae40")
-	elif near_console() and not passed:
-		var key = controls()[2]-Vector2(101,0)
-		draw_circle(key,30,Color("062839dc"))
-		draw_arc(key,30,0,TAU,48,Color("70ffdf"),2)
-		label(key.x-20,key.y+5,"Пульт",12)
-		if not OS.has_feature("mobile"):
-			box(144,178+y0,32,20,"02172bcf")
-			label(156,192+y0,"E",12)
-	if cooldown>0:
-		box(center-156,80,312,43,"081527ee")
-		label(center-143,107,"Люк открылся! Дождись закрытия" if passed else "Пресс! Сдвинь удары ближе друг к другу",13)
-	for i in 4:
-		if panel and i!=3:
-			continue
-		var p = controls()[i]
-		var radius = [29,29,34,15][i]
-		var fill := Color("158c96ed") if held.values().has(i) else Color("031627c8")
-		if i<2 or i==3:
-			var style := StyleBoxFlat.new()
-			style.set_corner_radius_all(10 if i<2 else 5)
-			style.set_border_width_all(1)
-			style.border_color = Color("99f7ff")
-			style.bg_color = fill
-			var half := Vector2(32,21) if i<2 else Vector2(14,14)
-			draw_style_box(style,Rect2(p-half,half*2))
-		else:
-			draw_circle(p,radius,fill)
-			draw_arc(p,radius,0,TAU,48,Color("99f7ff"),1.5,true)
-		if i == 3:
-			for dx in [-5,2]:
-				box(p.x+dx,p.y-7,3,14,"ffffff")
-		else:
-			var v = [Vector2.LEFT,Vector2.RIGHT,Vector2.UP][i]
-			for signum in [-1,1]:
-				draw_line(p+v*8,p-v*6+v.orthogonal()*11*signum,Color("cbffff"),3,true)
+	hud(s,y0)
 	if stopped and not won:
 		selection(s)
 	elif won:
@@ -928,7 +870,7 @@ func avatar():
 
 func card(i:int) -> Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x/2-278+i*190,s.y/2-99,176,194)
+	return Rect2(s.x/2-270+i*184,s.y/2-105,172,184)
 
 func choose(i:int):
 	model = i
@@ -940,23 +882,183 @@ func choose(i:int):
 func centered(x,y,width,msg,size,tint):
 	draw_string(ThemeDB.fallback_font,Vector2(x,y),msg,HORIZONTAL_ALIGNMENT_CENTER,width,size,Color(tint))
 
-func selection(s):
-	box(0,0,s.x,s.y,"020d1de8")
-	centered(0,s.y/2-121,s.x,"ПАУЗА    /    ВЫБОР РОБОТА",17,"d6fffc")
+const ICE = "a0f7ff"
+const MINT = "41ffda"
+const GOLD = "ffb82e"
+const INK = "021728"
+
+func plate(r:Rect2,bg,edge,cut=6):
+	var a := r.position
+	var b := r.end
+	var points := PackedVector2Array([a+Vector2(cut,0),Vector2(b.x-cut,a.y),Vector2(b.x,a.y+cut),b-Vector2(0,cut),b-Vector2(cut,0),Vector2(a.x+cut,b.y),Vector2(a.x,b.y-cut),a+Vector2(0,cut),a+Vector2(cut,0)])
+	draw_colored_polygon(points,Color(bg))
+	draw_polyline(points,Color(edge),1.2,true)
+	draw_line(a+Vector2(cut+1,2),Vector2(b.x-cut-1,a.y+2),Color("ffffff2a"),1)
+	draw_line(Vector2(a.x+cut,b.y-2),b-Vector2(cut,2),Color("00112744"),2)
+
+func slash(x,y,n):
+	for i in n:
+		draw_line(Vector2(x+i*5,y+8),Vector2(x+6+i*5,y),Color("378091"),1)
+
+func marker(x,y):
+	glow(x,y,15,"ff9c32aa")
+	draw_colored_polygon(PackedVector2Array([Vector2(x-6,y),Vector2(x+6,y),Vector2(x,y+7)]),Color(GOLD))
+
+func tick_icon(p,shade):
+	draw_polyline(PackedVector2Array([p+Vector2(-5,0),p+Vector2(-1,4),p+Vector2(6,-4)]),Color(shade),2,true)
+
+func hud(s,y0):
+	var cx := roundi(s.x/2)
+	for k in 12:
+		draw_rect(Rect2(0,k*4,s.x,4),Color(0.005,0.038,0.082,0.96-k*0.077))
+	plate(Rect2(inset,9,30,24),"042534ef",ICE,4)
+	for i in 3:
+		box(inset+6+i*8,15,3,4,MINT)
+	box(inset+8,23,14,2,MINT)
+	label(inset+39,19,"Р Е М Ц Е Х",12)
+	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),"ЛЮКИ" if passed else "ПРЕСС",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
+	if not fx:
+		label(inset+90,33,"ЭКО",10)
+	var mask:int = draft if panel else active
+	for i in 8:
+		var x := cx-99+i*25
+		var chosen := (mask & (1<<i))!=0
+		var current := music.cursor>=0 and music.cursor%8==i and (not panel or preview or pending)
+		plate(Rect2(x,10,21,21),MINT if chosen else "031b2cda","daffff" if chosen else "6daaba",3)
+		centered(x,25,21,str(i+1),12,INK if chosen else ICE)
+		if current:
+			marker(x+10.5,2)
+			box(x,34,21,2,"51472a")
+			box(x,34,21*music.phase,2,GOLD)
+	var pause_pos:Vector2 = controls()[3]
+	plate(Rect2(pause_pos-Vector2(16,16),Vector2(32,32)),"032132ee",ICE,5)
+	for dx in [-5,2]:
+		box(pause_pos.x+dx,pause_pos.y-7,3,14,ICE)
+	if music.diagnostics and not panel:
+		plate(Rect2(cx-164,43,328,25),"021424ed","2a6a81")
+		centered(cx-164,60,328,"Цикл %d    Вывод %d мс    Опозд. %d мс    Пропуск %d" % [music.cursor/8+1,music.latency*1000,music.max_late*1000,music.skipped],11,ICE)
+	if panel:
+		editor_hud(s)
+	else:
+		pads(y0)
+	if cooldown>0:
+		plate(Rect2(cx-163,80,326,38),"071928f5",GOLD)
+		centered(cx-163,104,326,"Люк открылся! Дождись закрытия" if passed else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
+
+func editor_hud(s:Vector2):
+	var targets = buttons()
+	var count = count_bits(draft)
+	var ready_to_play := count==3 and not pending
+	var x := s.x/2-268
+	var y := s.y-152
+	box(0,y+3,s.x,150,"020e1bf8")
+	plate(Rect2(x-8,y+1,552,148),"031825fc","33899e",10)
+	slash(x+5,y+14,4)
+	label(x+37,y+23,"П Р Е С С",14)
+	var status = hint if hint else ("Прослушивание" if preview else ("Оставь паузу для прохода" if count==3 else "Выбери три доли"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+144,y+22),status,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(GOLD))
+	box(x+127,y+15,5,5,GOLD)
+	centered(x+420,y+23,58,str(count)+" / 3",15,MINT if count==3 else ICE)
+	box(x+4,y+33,481,1,"245063")
+	var close:Vector2 = targets[11].get_center()
+	plate(Rect2(close-Vector2(13,13),Vector2(26,26)),INK,"45738a" if pending else ICE,4)
+	for d in [-1,1]:
+		draw_line(close+Vector2(-6,-6*d),close+Vector2(6,6*d),Color(ICE),2,true)
+	for i in 8:
+		var r:Rect2 = targets[i]
+		var on := (draft & (1<<i))!=0
+		if on:
+			glow(r.get_center().x,r.get_center().y,46,"06ffcd5c")
+		plate(r.grow(-2),MINT if on else "052236","bafff0" if on else "408b9c")
+		if on:
+			plate(r.grow(-5),"38f5ce","22d6bd",4)
+			box(r.position.x+12,r.end.y-8,r.size.x-24,2,"069c94")
+		centered(r.position.x,r.position.y+32,r.size.x,str(i+1),21,INK if on else "b8e3ee")
+		if preview and music.cursor%8==i:
+			marker(r.get_center().x,r.position.y-6)
+	for i in 3:
+		var r:Rect2 = targets[i+8]
+		var hot:bool = i==2 and ready_to_play
+		var enabled:bool = not pending and (count>0 if i==0 else ready_to_play)
+		var col = INK if hot else (ICE if enabled else "638292")
+		var p := r.get_center()
+		plate(r.grow(-3),GOLD if hot else "062638","ffe5a0" if hot else ("73e4e6" if enabled else "305365"))
+		var icon := p-Vector2(51,0)
+		if i==0:
+			draw_rect(Rect2(icon.x-5,p.y-4,10,11),Color(col),false,1.6)
+			draw_line(icon+Vector2(-7,-6),icon+Vector2(7,-6),Color(col),2)
+			draw_line(icon+Vector2(-2,-8),icon+Vector2(2,-8),Color(col),2)
+		elif i==1 and not preview:
+			draw_arc(icon,7,PI,TAU,12,Color(col),2,true)
+			for side in [-1,1]:
+				box(icon.x+side*6-1,p.y,3,6,col)
+		elif i==1:
+			box(icon.x-5,p.y-5,10,10,col)
+		else:
+			draw_colored_polygon(PackedVector2Array([icon+Vector2(-4,-7),icon+Vector2(7,0),icon+Vector2(-4,7)]),Color(col))
+		centered(r.position.x+14,p.y+5,r.size.x-14,["Очистить","Стоп" if preview else "Слушать","Запустить" if not pending else "Запуск…"][i],15,col)
+	slash(x+4,y+123,4)
+	slash(x+509,y+123,4)
+
+func pads(y0):
+	var keys = controls()
+	for i in 3:
+		var p:Vector2 = keys[i]
+		var pressed := held.values().has(i)
+		var fill = "117578ec" if pressed else "03182ad0"
+		if i<2:
+			plate(Rect2(p-Vector2(35,25),Vector2(70,50)),fill,MINT if pressed else "79cbd5",10)
+		else:
+			draw_circle(p,37,Color(fill))
+			draw_arc(p,37,0,TAU,48,Color(MINT if pressed else ICE),1.6,true)
+			draw_arc(p,33,PI*1.1,PI*1.9,24,Color("53bac4"),1,true)
+		var v:Vector2 = [Vector2.LEFT,Vector2.RIGHT,Vector2.UP][i]
+		draw_polyline(PackedVector2Array([p-v*6+v.orthogonal()*11,p+v*6,p-v*6-v.orthogonal()*11]),Color("deffff"),3,true)
+		if i==2:
+			draw_line(p+Vector2(-11,13),p+Vector2(11,13),Color(ICE),2)
+	if near_console() and not passed:
+		var p:Vector2 = keys[2]-Vector2(101,0)
+		glow(p.x,p.y,49,"16ffcf51")
+		draw_circle(p,32,Color("073846ef"))
+		draw_arc(p,32,0,TAU,48,Color(MINT),1.8,true)
+		for j in 3:
+			box(p.x-10+j*9,p.y-15,2,14,ICE)
+			box(p.x-12+j*9,p.y-13+j%2*6,6,4,MINT)
+		centered(p.x-30,p.y+16,60,"Пульт",12,"ddffff")
+		if not OS.has_feature("mobile") and not DisplayServer.is_touchscreen_available():
+			plate(Rect2(146,173+y0,28,21),INK,ICE,4)
+			centered(146,188+y0,28,"E",12,ICE)
+
+func pause_action(i:int)->Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x/2-270+i*184,s.y/2+99,172,46)
+
+func selection(s:Vector2):
+	box(0,0,s.x,s.y,"010d1be8")
+	var x := s.x/2-270
+	var y := s.y/2-153
+	slash(x,y+12,4)
+	label(x+33,y+22,"П А У З А",17)
+	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.4.6   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
-		var x := r.position.x
-		var y := r.position.y
+		var a := r.position
 		var selected := model==i
-		draw_rect(r,Color("0c3747" if selected else "081e32"))
-		draw_rect(r,Color("57f7ed" if selected else "28546b"),false,2)
+		plate(r,"07323e" if selected else "061d2f",MINT if selected else "326379",10)
 		for n in 8:
-			box(x+8+n*21,y+30,1,112,"71e9ee0d")
+			box(a.x+12+n*21,a.y+36,1,100,"71e9ee0d")
 		for n in 6:
-			box(x+6,y+34+n*21,164,1,"71e9ee0d")
-		centered(x,y+21,176,"0"+str(i+1)+"   /   "+NAMES[i].to_upper(),13,"8ef9f2" if selected else "9fbdd0")
-		glow(x+94,y+101,72,"06cdb933")
-		draw_texture_rect_region(ATLAS,Rect2(x+2,y+22,160,140),Rect2(0,56*i,64,56))
-		box(x+14,y+152,148,2,"55f5ea" if selected else "295872")
-		centered(x,y+178,176,"ВЫБРАН" if selected else "Выбрать",12,"ffbc48" if selected else "b1d6e5")
-	centered(0,s.y/2+131,s.x,"Коснись за пределами карточек, чтобы продолжить",13,"cbf6fb")
+			box(a.x+8,a.y+36+n*20,156,1,"71e9ee0d")
+		centered(a.x,a.y+23,172,"0"+str(i+1)+"   /   "+NAMES[i].to_upper(),13,MINT if selected else ICE)
+		glow(a.x+88,a.y+91,72,"06cdb933")
+		draw_texture_rect_region(ATLAS,Rect2(a.x+3,a.y+14,160,140),Rect2(0,56*i,64,56))
+		box(a.x+14,a.y+147,144,1,MINT if selected else "295872")
+		if selected:
+			tick_icon(a+Vector2(39,165),MINT)
+		centered(a.x+(12 if selected else 0),a.y+170,172,"Выбран" if selected else "Выбрать",13,MINT if selected else ICE)
+	for i in 3:
+		var r := pause_action(i)
+		plate(r,GOLD if i==2 else "092838","ffe7a7" if i==2 else "519fae")
+		centered(r.position.x,r.position.y+28,r.size.x,["Свет  ·  "+("Вкл" if fx else "Эко"),"Ритм  ·  "+("Данные" if music.diagnostics else "Шкала"),"Продолжить"][i],14,INK if i==2 else ICE)

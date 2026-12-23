@@ -9,6 +9,13 @@ func run():
 	for i in 8:
 		await physics_frame
 	var m = room.music
+	for variant in 3:
+		room.model = variant
+		room.idle_time = 4.7
+		if room.pose()!=26 or room.ATLAS.get_width()!=2048:
+			quit(16)
+			return
+	room.model = 0
 	var total = 0
 	var viable = 0
 	for mask in 256:
@@ -170,6 +177,9 @@ func run():
 		await physics_frame
 		if room.won:
 			break
+	if room.failure_length!=0.8 or not room.fall_out or room.cooldown>0:
+		quit(17)
+		return
 	print("Door ",room.won," ",room.bot.position," deaths ",room.deaths)
 	var ok = room.won and room.deaths==2 and room.falls==1 and crossed==[true,true]
 	room.music.stop()

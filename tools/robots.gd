@@ -2,7 +2,7 @@ extends SceneTree
 # Regenerate with godot --headless --path game -s ../tools/robots.gd
 # Origin at the ground between the boots. All frames face right.
 const PAL = ["060d20","15253d","324360","58728f","8daac1","c8e2eb","fafffc","7c2124","c53816","fa6214","ffa62f","ffed99","033452","047ba1","19ebff","d3ffff"]
-var img := Image.create(64*16,56*3,false,Image.FORMAT_RGBA8)
+var img := Image.create(64*32,56*3,false,Image.FORMAT_RGBA8)
 var ox:int
 var oy:int
 func rect(x,y,w,h,c):
@@ -32,7 +32,7 @@ func hand(x,y,far):
 	rect(x-2,y+2,6,1,2)
 	rect(x-2,y+4,2,1,3)
 	rect(x+1,y+4,2,1,3)
-func helmet(v,y,blink):
+func helmet(v,y,blink,f):
 	var w:int = [30,26,34][v]
 	var r:int = [6,7,3][v]
 	var l:int = -w/2
@@ -67,7 +67,21 @@ func helmet(v,y,blink):
 	rect(0,b+1,size-6,1,12)
 	rect(-2,b+3,1,5,12)
 	rect(0,b+2,2,1,13)
-	for x in [1,w/2-5]:
+	for base in [1,w/2-5]:
+		var x:int = base + (-2 if f==16 else 1 if f in [17,20] else 0)
+		if f in [18,28,29]:
+			cap(x-1,b+2,5,7,1,10)
+			rect(x,b+3,3,5,11)
+			continue
+		if f==31:
+			for i in 5:
+				rect(x-1+i,b+3+i,1,1,9)
+				rect(x-1+i,b+7-i,1,1,9)
+			continue
+		if f in [25,26,27]:
+			rect(x-1,b+6,5,2,14)
+			rect(x,b+5,3,1,15)
+			continue
 		if blink:
 			rect(x,b+6,3,1,14)
 		else:
@@ -89,13 +103,19 @@ func paint(v,f):
 	ox=f*64+40
 	oy=v*56+52
 	var running:bool = f>=4 and f<12
-	var air:bool = f==12 or f==13
+	var air:bool = f in [12,13,21,22,28,29]
 	var swing := sin((f-4)*PI/4) if running else 0.0
-	var y:int = [0,-1,-1,0,0,-1,-2,-1,0,-1,-2,-1,-1,0,3,1][f]
+	var y:int = [0,-1,-1,0,0,-1,-2,-1,0,-1,-2,-1,-1,0,3,1, 0,-1,2,3,1,-2,0,5,-2,0,-1,0,0,1,4,4][f]
 	var stride := roundi(6*swing)
+	if f in [19,20,23,30]:
+		stride = 4
+	if f==21:
+		stride = -3
+	var lean:int = -4 if f==19 else (4 if running or f==20 else 0)
 	boot(6+stride,-4 if air else mini(0,roundi(cos(f*PI/4)*4)) if running else 0,true)
 	boot(-5-stride,-2 if air else mini(0,-roundi(cos(f*PI/4)*4)) if running else 0,false)
-	hand(9-stride/2,y-12-(5 if air else 0),true)
+	ox+=lean
+	hand(11-stride/2,y-12-(7 if air else 0),true)
 	cap(-9,y-20,19,15,3,0)
 	cap(-7,y-17,16,9,2,4)
 	rect(-3,y-16,11,6,6)
@@ -109,23 +129,40 @@ func paint(v,f):
 	for i in 29:
 		var bend := sin(i*0.28-f*PI/2)*i*0.13
 		var sy := y-21+roundi(bend+i*(0.05 if running else 0.3))
-		if f==13:
-			sy-=i/2
+		if f in [13,22,28,29]:
+			sy-=i*9/10
 		rect(-8-i,sy,1,6 if i<21 else 4,7)
 		rect(-8-i,sy,1,4 if i<21 else 2,9)
 		rect(-8-i,sy,1,1,10)
 		if i>=19 and i<26:
 			rect(-8-i,sy+6,1,2,8)
-	hand(-8+stride,y-11-(4 if air else 0),false)
-	helmet(v,y-19,f==3)
+	if f not in [25,26,27,28,29,18,19]:
+		hand(-8+stride,y-11-(4 if air else 0),false)
+	var look:int = -2 if f in [16,18] else 2 if f in [17,25,26,27] else 0
+	ox += look
+	helmet(v,y-19,f in [3,23,30],f)
+	ox -= look
 	cap(-11,y-21,23,5,1,7)
 	rect(-10,y-21,21,3,9)
 	rect(-7,y-21,14,1,10)
 	rect(5,y-19,5,1,8)
 	disc(-10,y-19,2,8)
 	rect(-11,y-21,3,2,10)
+	if f in [25,26,27]:
+		var height:int = [16,22,18][f-25]
+		rect(-9,y-height,5,height-10,2)
+		hand(-6,y-height,false)
+		rect(-4,y-height-2,3,2,10)
+	elif f in [18,19]:
+		hand(-12,y-13,false)
+		hand(13,y-17,true)
+	elif f in [28,29]:
+		for side in [-1,1]:
+			var extra:int = 5 if ((f==29)==(side==1)) else 0
+			rect(side*15-2,y-25-extra,5,13+extra,1)
+			hand(side*15,y-26-extra,false)
 func _initialize():
 	for v in 3:
-		for f in 16:
+		for f in 32:
 			paint(v,f)
 	quit(img.save_png("res://robots.png"))

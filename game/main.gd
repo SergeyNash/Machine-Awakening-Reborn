@@ -101,7 +101,7 @@ func resist(old_x:float, last:float):
 	elif old_x>low and old_x<high and minf(old_x,x)<high:
 		if extension>last and bot.position.y-15 < edge:
 			deaths += 1
-			cooldown = 0.75
+			failure(false)
 			held.clear()
 			jump = 0
 			bot.position = Vector2(158,247)
@@ -283,16 +283,25 @@ func _physics_process(dt):
 	elapsed += dt
 	update_bridges()
 	land = maxf(0,land-dt)
+	braking = maxf(0,braking-dt)
+	takeoff = maxf(0,takeoff-dt)
+	dust = maxf(0,dust-dt)
 	var last = update_press()
 	if panel:
 		return
 	if cooldown>0:
 		cooldown -= dt
-		scroll = lerpf(scroll,maxf(0,bot.position.x-get_viewport_rect().size.x*0.39),1-exp(-10*dt))
+		if cooldown<0.46:
+			scroll = lerpf(scroll,clampf(bot.position.x-get_viewport_rect().size.x*0.39,0,maxf(0,1900-get_viewport_rect().size.x)),1-exp(-14*dt))
 		return
 	var old_x := bot.position.x
 	var direction := int(held.values().has(1))-int(held.values().has(0))
+	if bot.is_on_floor() and absf(bot.velocity.x)>170 and direction!=signf(bot.velocity.x) and braking<=0:
+		braking = 0.14
+		puff(-signi(roundi(bot.velocity.x)),0.65)
 	if direction:
+		if absf(bot.velocity.x)<2:
+			takeoff = 0.09
 		face = direction
 	bot.velocity.x = move_toward(bot.velocity.x,direction*215,1800*dt)
 	grace = 0.09 if bot.is_on_floor() else grace-dt
@@ -303,14 +312,17 @@ func _physics_process(dt):
 		grace = 0
 		sound.play()
 	jump -= dt
+	var impact := bot.velocity.y
 	var airborne := not bot.is_on_floor()
 	bot.move_and_slide()
 	if airborne and bot.is_on_floor():
-		land = 0.1
+		if impact>120:
+			land = 0.16
+			puff(0,clampf(impact/350.0,0.5,1.4))
 	if bot.position.y>333:
 		falls += 1
 		deaths += 1
-		cooldown = 0.8
+		failure(true)
 		held.clear()
 		jump = 0
 		grace = 0
@@ -320,6 +332,13 @@ func _physics_process(dt):
 	if bot.is_on_floor() and bot.position.x>946:
 		checkpoint = 1032 if bot.position.x<1400 else 1420
 	resist(old_x,last)
+	if bot.is_on_floor() and absf(bot.velocity.x)>3:
+		run_pixels += absf(bot.position.x-old_x)
+		idle_time = 0
+	elif bot.is_on_floor():
+		idle_time += dt
+	else:
+		idle_time = 0
 	if passed:
 		bot.position.x = maxf(RIGHT+9,bot.position.x)
 	bot.position.x = clampf(bot.position.x,12,1880)
@@ -371,18 +390,21 @@ func _draw():
 		box(x,y,r.size.x,2,"c0ffff")
 		for i in range(int(x)+12,int(r.end.x)-28,88):
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
-	shadows()
+	if cooldown<0.24:
+		shadows()
+	particles()
 	if panel:
 		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-308,8),0,Vector2(face*0.75,0.75))
 	else:
 		draw_set_transform(bot.position.round()-Vector2(roundf(scroll),-y0),0,Vector2(face,1))
-	avatar()
-	rim_light()
+	if cooldown<0.24:
+		avatar()
+		rim_light()
 	draw_set_transform(Vector2.ZERO)
 	for k in 11:
 		draw_rect(Rect2(0,k*5,s.x,5),Color(0.005,0.045,0.092,0.94-k*0.077))
 	label(inset,19,"РЕМЦЕХ   /   01" if fx else "РЕМЦЕХ   /   ЭКО",14)
-	label(inset,35,"0.4.4   ·   "+BUILD,10)
+	label(inset,35,"0.4.5   ·   "+BUILD,10)
 	var center := roundi(s.x/2)
 	for i in 8:
 		var x := center-104+i*26
@@ -774,18 +796,119 @@ const ATLAS = preload("res://robots.png")
 const NAMES = ["Мастер","Искра","Клёпка"]
 var model := 0
 
-func avatar():
-	var frame := 0
+var idle_time := 0.0
+var run_pixels := 0.0
+var braking := 0.0
+var takeoff := 0.0
+var strike_pos := Vector2.ZERO
+var failure_length := 0.0
+var fall_out := false
+var dust_origin := Vector2.ZERO
+var dust := 0.0
+var dust_dir := 0
+var dust_force := 0.0
+
+func failure(is_fall:bool):
+	strike_pos = bot.position
+	fall_out = is_fall
+	failure_length = 0.8 if is_fall else 0.75
+	cooldown = failure_length
+	idle_time = 0
+	run_pixels = 0
+	braking = 0
+	land = 0
+	dust = 0
+	takeoff = 0
+
+func puff(direction:int, strength:float):
+	dust = 0.24
+	dust_origin = bot.position+Vector2(0,14)
+	dust_dir = direction
+	dust_force = strength
+
+func near_danger() -> bool:
+	if not active or music.cursor<0 or panel or cooldown>0:
+		return false
+	var x := bot.position.x
+	if not passed and x>LEFT-74 and x<RIGHT+10:
+		return music.hit(music.cursor+1) and music.phase>0.15
+	for gate in GATES:
+		if x>gate.x-75 and x<gate.x+SPAN+20 and gate_phase(gate)>=6.8:
+			return true
+	return false
+
+func pose() -> int:
+	if cooldown>0:
+		return 30 if cooldown>0.095 else 15
+	if panel:
+		return 25+int(elapsed*4)%3
+	if bot.position.y>268:
+		return 28+int(elapsed*12)%2
 	if not bot.is_on_floor():
-		frame = 12 if bot.velocity.y < 0 else 13
-	elif land>0:
-		frame = 14 if land>0.045 else 15
-	elif absf(bot.velocity.x)>3:
-		frame = 4+int(elapsed*18)%8
-	elif fmod(elapsed,4.2)>4.08:
-		frame = 3
-	else:
-		frame = [0,1,2,1][int(elapsed*4)%4]
+		if absf(bot.velocity.y)<78:
+			return 21
+		if bot.velocity.y<0:
+			return 12
+		return 22 if bot.velocity.y>275 else 13
+	if land>0:
+		if land>0.115:
+			return 23
+		return 14 if land>0.065 else 24
+	if near_danger():
+		return 18
+	if braking>0.04:
+		return 19
+	if absf(bot.velocity.x)>3:
+		if takeoff>0:
+			return 20
+		return 4+int(run_pixels/10.0)%8
+	var t := fmod(idle_time,7.8)
+	if t>1.75 and t<2.24:
+		return 16
+	if t>=2.24 and t<2.74:
+		return 17
+	if t>4.4 and t<5.4:
+		return [25,26,27,26,25][mini(4,int((t-4.4)*5))]
+	if fmod(t,3.8)>3.66:
+		return 3
+	return [0,1,2,1][int(t*4)%4]
+
+func particles():
+	if fx and dust>0:
+		var t := 0.24-dust
+		for i in 10:
+			var side := dust_dir if dust_dir!=0 else (1 if i%2 else -1)
+			var pos := dust_origin+Vector2(side*(4+t*(44+9*i)),-sin(t*12.7)*(3+i%5)*dust_force)
+			var radius := 3+t*18
+			draw_texture_rect_region(METAL,Rect2(pos-Vector2.ONE*radius,Vector2.ONE*radius*2),Rect2(256,256,256,256),Color(0.7,0.96,1,dust*3))
+	if cooldown<=0:
+		return
+	var t := failure_length-cooldown
+	if t<0.44:
+		if fall_out:
+			for i in 7:
+				var pos := strike_pos+Vector2(sin(i*12)*t*81,300*t*t-80*t-i*5)
+				draw_rect(Rect2(pos,Vector2(3,5)),Color(0.14,0.9,1,1-t*2))
+			var lost := strike_pos+Vector2(0,180*t+450*t*t)
+			draw_texture_rect_region(ATLAS,Rect2(lost-Vector2(40,37),Vector2(64,56)),Rect2(64*29,56*model,64,56))
+		else:
+			if t<0.115:
+				var h := maxf(5,43-t*390)
+				draw_texture_rect_region(ATLAS,Rect2(strike_pos.x-40,262-h,64,h),Rect2(64*31,56*model,64,56))
+			for i in 16:
+				var p := Vector2(strike_pos.x,256)+Vector2((i-7.5)*22*t,-(65+23*(i%6))*t+415*t*t)
+				if p.y<262:
+					draw_rect(Rect2(p,Vector2(3+i%3,3)),Color("ffb638" if i%2 else "c3edff"))
+					glow(p.x,p.y,8,"ff941cb0")
+	if cooldown<0.36:
+		var r := cooldown*88
+		for i in 10:
+			var spot := bot.position+Vector2.RIGHT.rotated(TAU*i/10+cooldown*6)*r
+			box(spot.x,spot.y,2,3,"6dffff")
+		glow(bot.position.x,bot.position.y,38,"76fffda8")
+
+func avatar():
+	var frame := pose()
 	if bot.is_on_floor():
 		box(-13,14,26,2,"020919ac")
 	var source := Rect2(64*frame,56*model,64,56)
@@ -796,7 +919,11 @@ func avatar():
 		if bot.is_on_floor():
 			draw_texture_rect_region(ATLAS,Rect2(-40,16,64,-13),source,Color(0.55,0.83,1,0.21))
 	draw_texture_rect_region(ATLAS,Rect2(-40,-37,64,56),source,tint)
-	if frame!=3:
+	if frame==18:
+		box(-2,-36,3,7,"ffb43d")
+		box(-2,-27,3,2,"ffeb96")
+		glow(6,-13,13,"ff8d2489")
+	elif frame!=3:
 		glow(6,-13,9,"21efff42")
 
 func card(i:int) -> Rect2:

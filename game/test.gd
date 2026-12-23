@@ -5,6 +5,7 @@ func _initialize():
 
 func run():
 	var room = load("res://main.tscn").instantiate()
+	room.record_path = "user://test-workshop.cfg"
 	root.add_child(room)
 	for i in 8:
 		await physics_frame
@@ -83,6 +84,7 @@ func run():
 		return
 	room.pause_game()
 	var frozen = m.clock
+	var frozen_time = room.play_time
 	var origin = room.bot.position
 	for i in [1,2,0]:
 		room.touch(8,room.card(i).get_center(),true)
@@ -92,7 +94,7 @@ func run():
 			return
 	print("Three robot choices OK")
 	await physics_frame
-	if not m.stream_paused or frozen != m.clock:
+	if not m.stream_paused or frozen != m.clock or frozen_time != room.play_time:
 		quit(7)
 		return
 	if not room.held.is_empty():
@@ -188,6 +190,11 @@ func run():
 	if room.failure_length!=0.8 or not room.fall_out or room.cooldown>0:
 		quit(17)
 		return
+	var saved := ConfigFile.new()
+	if room.play_time<=0 or saved.load(room.record_path)!=OK or not is_equal_approx(saved.get_value("workshop","seconds"),room.best_time) or room.best_time>room.play_time:
+		quit(20)
+		return
+	print("Timer and best time OK")
 	print("Door ",room.won," ",room.bot.position," deaths ",room.deaths)
 	var ok = room.won and room.deaths==2 and room.falls==1 and crossed==[true,true]
 	room.music.stop()

@@ -18,21 +18,26 @@ func capture():
 		await process_frame
 	room.set_physics_process(false)
 	await shot(room,"")
-	room.open_panel()
-	for n in [0,3,6]:
-		room.touch(1,room.buttons()[n].get_center(),true)
-	room.touch(1,room.buttons()[9].get_center(),true)
-	room.music.stream_paused = true
-	room.music.sample_clock(1.47,0)
+	room.active = 7
+	room.music.change(7)
+	room.music.sample_clock(1.63,0)
 	room.update_press()
-	await shot(room,"-panel")
-	room.pause_game()
-	await shot(room,"-pause")
-	room.touch(0,room.pause_action(2).get_center(),true)
-	room.touch(1,room.buttons()[11].get_center(),true)
-	root.size = Vector2i(1600,720)
-	await process_frame
-	room.open_panel()
-	room.edit(1)
-	await shot(room,"-wide")
+	room.bot.position.x = 239
+	await shot(room,"-press")
+	room.passed = true
+	room.scroll = 428
+	room.bot.position.x = 647
+	await shot(room,"-bridge")
+	room.scroll = 1260
+	room.bot.position = Vector2(1654,146)
+	room.checkpoint = 1420
+	await shot(room,"-exit")
+	room.bot.position = Vector2(1802,201)
+	room.won = true
+	room.new_record = true
+	room.play_time = 37.4
+	room.best_time = room.play_time
+	room.deaths = 2
+	room.falls = 1
+	await shot(room,"-summary")
 	quit()

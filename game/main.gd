@@ -130,6 +130,10 @@ var hall: Texture2D = preload("res://hall.webp")
 var light: Texture2D
 
 func _ready():
+	var record := ConfigFile.new()
+	if record.load(record_path)==OK:
+		best_time = float(record.get_value("workshop","seconds",0.0))
+	get_viewport().size_changed.connect(queue_redraw)
 	var cfg := ConfigFile.new()
 	if cfg.load("user://robot.cfg")==OK:
 		model = clampi(int(cfg.get_value("visual","robot",0)),0,2)
@@ -180,6 +184,7 @@ func controls():
 	return [Vector2(inset+38,s.y-47),Vector2(inset+118,s.y-47),s-Vector2(inset+45,51),Vector2(s.x-inset-23,26)]
 
 func pause_game():
+	queue_redraw()
 	stopped = true
 	music.stream_paused = true
 	sound.stop()
@@ -195,6 +200,7 @@ func touch(id, pos, down):
 	if not down:
 		return
 	if stopped and not won:
+		queue_redraw()
 		for i in 3:
 			if card(i).has_point(pos):
 				choose(i)
@@ -209,7 +215,9 @@ func touch(id, pos, down):
 			return
 	if stopped or won:
 		if won:
-			get_tree().reload_current_scene()
+			if Time.get_ticks_msec()-finished_at>450:
+				get_tree().reload_current_scene()
+			return
 		stopped = false
 		music.resume_music()
 		return
@@ -286,9 +294,11 @@ func _input(e):
 			KEY_ESCAPE,KEY_P: pause_game()
 
 func _physics_process(dt):
-	queue_redraw()
 	if stopped or won:
 		return
+	queue_redraw()
+	if music.started:
+		play_time += dt
 	music.tick()
 	elapsed += dt
 	update_bridges()
@@ -357,7 +367,7 @@ func _physics_process(dt):
 	won = passed and bot.position.x > 1780 and bot.position.y < 205 and bot.is_on_floor()
 
 	if won:
-		music.stream_paused = true
+		finish()
 
 func box(x,y,w,h,color):
 	draw_rect(Rect2(x,y,w,h),Color(color))
@@ -371,35 +381,42 @@ func _draw():
 	box(0,0,s.x,s.y,"041323")
 	skyline(s,y0)
 	draw_set_transform(Vector2(s.x*0.5-308,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
+	view_start = (308-s.x/2)/0.75 if panel else scroll
+	view_end = view_start+s.x/(0.75 if panel else 1.0)
 	gantry()
 	for gate in GATES:
-		bridge_art(gate)
+		if onscreen(gate.x-30,gate.x+SPAN+30):
+			bridge_art(gate)
 	mist(266,240)
 	mist(552,240)
 	mist(1002,264)
 	mist(1452,261)
-	machine()
+	if onscreen(80,600):
+		machine()
 	if passed:
 		for i in range(600,1800,120):
 			box(i,52,52,5,"74ffe3")
-	alloy(1754,130,104,86)
-	lamp(1785,132,40,"3efedc")
-	box(1760,139,92,77,"051629")
-	box(1767,146,78,70,"147079")
-	box(1772,150,68,66,"061929")
-	label(1784,178,"ВЫХОД",12)
-	box(1781,187,49,3,"56ffdc")
+	if onscreen(1460,1890):
+		exit_art()
 	for r in LEDGES:
+		if not onscreen(r.position.x-46,r.end.x+46):
+			continue
 		var x = r.position.x
 		var y = r.position.y
 		box(x,y,r.size.x,r.size.y,"071729")
 		if r.size.y>20:
 			steel(r)
 		for i in range(int(x),int(r.end.x)-15,30):
+			if not onscreen(i-3,i+32):
+				continue
 			alloy(i,y,mini(30,int(r.end.x)-i),14)
 		box(x,y,r.size.x,2,"c0ffff")
 		for i in range(int(x)+12,int(r.end.x)-28,88):
+			if not onscreen(i-35,i+55):
+				continue
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
+	for i in 3:
+		milestone([593,1032,1420][i],i+1)
 	if cooldown<0.24:
 		shadows()
 	particles()
@@ -411,13 +428,12 @@ func _draw():
 		avatar()
 		rim_light()
 	draw_set_transform(Vector2.ZERO)
-	hud(s,y0)
+	if not won and not stopped:
+		hud(s,y0)
 	if stopped and not won:
 		selection(s)
 	elif won:
-		box(0,0,s.x,s.y,"021021dc")
-		label(s.x/2-76,s.y/2-8,"ЦЕХ ПРОЙДЕН" if won else "ПАУЗА",20)
-		label(s.x/2-103,s.y/2+24,"Коснись, чтобы повторить" if won else "Коснись, чтобы продолжить",14)
+		result_hud(s)
 
 const GATES = [Vector2(686,3),Vector2(1140,7)]
 const SPAN = 232
@@ -513,6 +529,8 @@ func shaft(x,y,dx,length,span,tint):
 
 func gantry():
 	for x in [0,566,947,1390,1755]:
+		if not onscreen(x-5,x+96):
+			continue
 		var y := 262 if x!=1755 else 216
 		var length := 52 if x==0 else 89
 		for i in [0,length/2,length]:
@@ -525,6 +543,8 @@ func gantry():
 			box(x,y-h,length+2,2,"ee9337")
 			box(x,y-h,length+2,1,"fff0a5")
 	for x in [2,637,1078,1417,1818]:
+		if not onscreen(x-50,x+80):
+			continue
 		box(x-3,0,42,110,"081122")
 		chrome(x,0,36,101)
 		for y in [35,78]:
@@ -534,6 +554,8 @@ func gantry():
 			shaft(x+6,100,-36,160,20,Color("ffbb5507"))
 	for j in 3:
 		var x := 694+j*449
+		if not onscreen(x-60,x+235):
+			continue
 		draw_polyline(PackedVector2Array([Vector2(x-54,0),Vector2(x-54,66),Vector2(x-26,92),Vector2(x+194,92),Vector2(x+228,58),Vector2(x+228,0)]),Color("031020"),12)
 		for i in 6:
 			box(x+i*32,89,29,2,"43627b")
@@ -667,12 +689,10 @@ func machine():
 				draw_line(p,p+(v+Vector2(0,1300*t))*0.021,Color("ffdf73"),1.4)
 				glow(p.x,p.y,7,"ff7a0cb0")
 		glow(410,256,105,"ff9e38ae")
-	if active and not panel and not passed and cooldown<=0:
-		box(75,73,230,23,"02101fdf")
-		label(84,89,"Дождись длинной паузы и беги",13)
+
 
 func mist(x,y):
-	if not fx:
+	if not fx or not onscreen(x-55,x+55):
 		return
 	for i in 12:
 		var age := fmod(i/12.0+elapsed*0.47,1.0)
@@ -717,6 +737,8 @@ func steel(r:Rect2):
 	var x := r.position.x
 	var y := r.position.y
 	for i in range(int(x),int(r.end.x)-58,60):
+		if not onscreen(i-12,i+70):
+			continue
 		for flip in [0,1]:
 			var a := Vector2(i+flip*58,y+19)
 			var b := Vector2(i+58-flip*58,y+71)
@@ -916,7 +938,7 @@ func hud(s,y0):
 		box(inset+6+i*8,15,3,4,MINT)
 	box(inset+8,23,14,2,MINT)
 	label(inset+39,19,"Р Е М Ц Е Х",12)
-	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),"ЛЮКИ" if passed else "ПРЕСС",HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
+	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
 	if not fx:
 		label(inset+90,33,"ЭКО",10)
 	var mask:int = draft if panel else active
@@ -935,12 +957,24 @@ func hud(s,y0):
 	for dx in [-5,2]:
 		box(pause_pos.x+dx,pause_pos.y-7,3,14,ICE)
 	if music.diagnostics and not panel:
+		centered(cx-135,85,270,"%d FPS   ·   %s" % [Engine.get_frames_per_second(),time_label(play_time)],12,MINT)
 		plate(Rect2(cx-164,43,328,25),"021424ed","2a6a81")
 		centered(cx-164,60,328,"Цикл %d    Вывод %d мс    Опозд. %d мс    Пропуск %d" % [music.cursor/8+1,music.latency*1000,music.max_late*1000,music.skipped],11,ICE)
 	if panel:
 		editor_hud(s)
 	else:
 		pads(y0)
+		if not passed and cooldown<=0 and not music.diagnostics and bot.position.x<LEFT:
+			var msg := ""
+			if active:
+				msg = "Беги после последнего удара" if active==7 else "Дождись длинной паузы"
+			elif bot.position.x>230:
+				msg = "←  Вернись к пульту"
+			elif idle_time>2:
+				msg = "Нажми «Пульт» и выбери три доли"
+			if msg!="":
+				plate(Rect2(cx-125,49,250,26),"031725ed","266473")
+				centered(cx-125,67,250,msg,13,ICE)
 	if cooldown>0:
 		plate(Rect2(cx-163,80,326,38),"071928f5",GOLD)
 		centered(cx-163,104,326,"Люк открылся! Дождись закрытия" if passed else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
@@ -1040,7 +1074,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.4.6   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.4.7   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1062,3 +1096,105 @@ func selection(s:Vector2):
 		var r := pause_action(i)
 		plate(r,GOLD if i==2 else "092838","ffe7a7" if i==2 else "519fae")
 		centered(r.position.x,r.position.y+28,r.size.x,["Свет  ·  "+("Вкл" if fx else "Эко"),"Ритм  ·  "+("Данные" if music.diagnostics else "Шкала"),"Продолжить"][i],14,INK if i==2 else ICE)
+
+var view_start := 0.0
+var view_end := 640.0
+var play_time := 0.0
+var best_time := 0.0
+var record_path := "user://workshop.cfg"
+var new_record := false
+var finished_at := 0
+
+func onscreen(a:float,b:float) -> bool:
+	return b>=view_start and a<=view_end
+
+func time_label(seconds:float) -> String:
+	var tenths := roundi(seconds*10)
+	return "%02d:%02d.%d" % [tenths/600,(tenths/10)%60,tenths%10]
+
+func finish():
+	music.stream_paused = true
+	held.clear()
+	finished_at = Time.get_ticks_msec()
+	if best_time<=0 or play_time<best_time:
+		new_record = true
+		best_time = play_time
+		var record := ConfigFile.new()
+		record.set_value("workshop","seconds",play_time)
+		record.save(record_path)
+
+func zone() -> String:
+	if not passed:
+		return "ПРЕСС"
+	if bot.position.x<918:
+		return "ЛЮК  01"
+	if bot.position.x<1372:
+		return "ЛЮК  02"
+	return "ВЫХОД"
+
+func exit_art():
+	var opening := smoothstep(1580,1760,bot.position.x) if passed else 0.0
+	alloy(1741,108,130,108)
+	plate(Rect2(1746,113,120,103),"04162d","5d8193",10)
+	box(1756,136,100,80,"0f525f")
+	for i in 5:
+		box(1760+i*4,136,92-i*8,80,"31f6cb38")
+	plate(Rect2(1758,115,96,18),"031725",MINT,4)
+	centered(1758,128,96,"В Ы Х О Д",11,MINT)
+	var w := roundi(48*(1-opening))
+	for side in [-1,1]:
+		var x: int = 1806+side*50
+		box(x-3,136,6,80,"061124")
+		for i in 6:
+			box(x-1,141+12*i,3,7,MINT if passed else GOLD)
+		if w>=4:
+			var start: int = 1759 if side<0 else 1853-w
+			box(start,136,w,80,"112640")
+			for i in 5:
+				box(start,140+i*15,w,2,"315779")
+			box(start if side>0 else start+w-3,136,3,80,"6b9eb6")
+	glow(1806,185,76*opening,"7effdcba")
+	lamp(1785,213,42,MINT)
+	if passed:
+		for i in 3:
+			var x := 1489+150*i
+			var y := 185 if i!=1 else 135
+			if x>bot.position.x+12:
+				var p := Vector2(x,y+3*sin(elapsed*4))
+				draw_polyline(PackedVector2Array([p+Vector2(-6,4),p+Vector2(0,-2),p+Vector2(6,4)]),Color(MINT),2,true)
+
+func milestone(x:int,n:int):
+	if not onscreen(x-30,x+30):
+		return
+	var live := passed and checkpoint>=x
+	var col := MINT if live else "7295a1"
+	box(x-3,214,6,48,"091729")
+	box(x-1,216,2,43,col)
+	plate(Rect2(x-14,206,28,21),INK,col,4)
+	if live:
+		tick_icon(Vector2(x,217),col)
+		glow(x,217,27,"43ffe088")
+	else:
+		centered(x-14,221,28,"0"+str(n),11,col)
+	lamp(x-8,258,16,col)
+
+func result_hud(s:Vector2):
+	box(0,0,s.x,s.y,"001120ae")
+	var x := s.x/2-194
+	var y := s.y/2-124
+	plate(Rect2(x,y,388,248),"031827fa","4bc9cb",16)
+	slash(x+20,y+20,5)
+	slash(x+338,y+20,5)
+	centered(x,y+29,388,"Р Е М Ц Е Х    /    0 1",12,MINT)
+	centered(x,y+61,388,"Питание восстановлено",23,"ecffff")
+	for i in 8:
+		var on := (active & (1<<i))!=0
+		plate(Rect2(x+87+i*27,y+75,23,22),MINT if on else INK,MINT if on else "355970",3)
+		centered(x+87+i*27,y+91,23,str(i+1),12,INK if on else ICE)
+	for i in 3:
+		var left := x+14+120*i
+		centered(left,y+126,120,["ВРЕМЯ","ПОПЫТКИ","ПАДЕНИЯ"][i],10,"8bbac8")
+		centered(left,y+149,120,[time_label(play_time),str(deaths+1),str(falls)][i],17,"e3ffff")
+	centered(x,y+176,388,("Новый рекорд" if new_record else "Лучшее время") + "   " + time_label(best_time),13,MINT)
+	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
+	centered(x+84,y+217,220,"Пройти ещё раз",15,INK)

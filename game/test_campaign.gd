@@ -12,10 +12,19 @@ func run():
 	cfg.save(path)
 	var menu = scene.instantiate()
 	menu.progress_path = path
+	menu.options_path = "user://test-mix.cfg"
 	root.add_child(menu)
 	if menu.cleared!=3:
 		quit(10)
 		return
+	menu.select_action("listen")
+	if not menu.music.started or menu.music.stage!=1:
+		quit(22)
+		return
+	menu.select_action("listen")
+	menu.music.offset_ms = 0
+	menu.music.mix_level = 80
+	menu.save_options()
 	menu.select_action("new")
 	if menu.screen!="confirm":
 		quit(11)
@@ -26,6 +35,14 @@ func run():
 	await physics_frame
 	var r = current_scene
 	r.record_path = "user://test-room.cfg"
+	r.pause_game()
+	r.touch(7,r.pause_action(1).get_center(),true)
+	r.touch(7,r.mix_key(1).get_center(),true)
+	r.touch(7,r.mix_key(2).get_center(),true)
+	r.touch(7,r.pause_action(2).get_center(),true)
+	if r.music.offset_ms!=10 or r.music.mix_level!=70 or r.stopped:
+		quit(23)
+		return
 	r.music.change(7)
 	r.music.stream_paused = true
 	r.active = 7
@@ -38,7 +55,7 @@ func run():
 		var x = r.bot.position.x
 		if x>=3850 and x<3900 and not r.duo and not r.panel:
 			r.open_panel()
-			for n in [2,3,4,10]:
+			for n in [12,1,2,10]:
 				r.touch(7,r.buttons()[n].get_center(),true)
 			print("Duo pending ",r.pending)
 		if r.panel:
@@ -65,7 +82,7 @@ func run():
 				var reload_test = scene.instantiate()
 				reload_test.progress_path = path
 				root.add_child(reload_test)
-				if reload_test.saved_mask!=7 or reload_test.duo!=28 or reload_test.cleared!=9:
+				if reload_test.saved_mask!=7 or reload_test.duo!=20 or reload_test.cleared!=9:
 					quit(21)
 					return
 				reload_test.queue_free()
@@ -80,6 +97,7 @@ func run():
 			r.music.stream_paused = true
 			var copy = scene.instantiate()
 			copy.progress_path = path
+			copy.options_path = "user://test-mix.cfg"
 			root.add_child(copy)
 			copy.select_action("play")
 			r.queue_free()
@@ -87,7 +105,7 @@ func run():
 			r = current_scene
 			r.record_path = "user://test-room.cfg"
 			r.music.stream_paused = true
-			if not r.raised or r.active!=7 or abs(r.bot.position.y-39)>1:
+			if r.music.offset_ms!=10 or r.music.mix_level!=70 or not r.raised or r.active!=7 or abs(r.bot.position.y-39)>1:
 				quit(13)
 				return
 			r.bot.position = Vector2(2140,145)
@@ -101,8 +119,12 @@ func run():
 		if r.won or r.deaths>1:
 			break
 	print("Door ",r.won," at ",r.bot.position," deaths ",r.deaths," strike ",r.strike_pos)
-	if r.duo!=28 or r.active!=7 or not checked or not r.won or r.percent()!=100 or r.deaths!=1:
+	if r.music.stage!=5 or r.duo!=20 or r.active!=7 or not checked or not r.won or r.percent()!=100 or r.deaths!=1:
 		quit(16)
 		return
 	print("Campaign OK")
+	r.queue_free()
+	for tick in 15:
+		OS.delay_msec(20)
+		await process_frame
 	quit()

@@ -13,6 +13,7 @@ var progress_path := "user://tower.cfg"
 var options_path := "user://display.cfg"
 var actions := {}
 var switching := false
+var listening_saved := false
 
 func _ready():
 	section = 1
@@ -20,6 +21,8 @@ func _ready():
 	super._ready()
 	var cfg := ConfigFile.new()
 	if cfg.load(options_path)==OK:
+		music.offset_ms = clampi(str(cfg.get_value("display","offset",0)).to_int(),-250,250)
+		music.mix_level = clampi(str(cfg.get_value("display","mix",80)).to_int(),0,100)
 		fx = str(cfg.get_value("display","effects",true))!="false"
 		music.diagnostics = str(cfg.get_value("display","beats",false))=="true"
 	if screen=="home":
@@ -36,6 +39,7 @@ func _ready():
 			active = saved_mask
 			draft = active
 			music.change(active,duo)
+			music.arrange(score_stage(),3.0)
 			play_time = saved_time
 			deaths = saved_deaths
 			falls = saved_falls
@@ -57,9 +61,9 @@ func read_progress():
 				return
 			if str(version)=="2" and n<=marks.size()+1:
 				var mask = cfg.get_value("tower","pattern",7)
-				if typeof(mask)==TYPE_INT and mask>0 and mask<=255 and count_bits(mask)==3:
+				if typeof(mask)==TYPE_INT and valid_score(mask):
 					var pair = cfg.get_value("tower","pair",0)
-					if typeof(pair)==TYPE_INT and pair>0 and pair<256 and count_bits(pair)==3:
+					if typeof(pair)==TYPE_INT and valid_score(pair):
 						duo = pair
 					saved_mask = mask
 					cleared = n
@@ -88,12 +92,15 @@ func save_progress():
 
 func save_options():
 	var cfg := ConfigFile.new()
+	cfg.set_value("display","offset",music.offset_ms)
+	cfg.set_value("display","mix",music.mix_level)
 	cfg.set_value("display","effects",fx)
 	cfg.set_value("display","beats",music.diagnostics)
 	if cfg.save(options_path)!=OK:
 		notice = "Настройки не сохранены."
 
 func finish():
+	saved_mask = active
 	super.finish()
 	cleared = marks.size()+1
 	save_progress()
@@ -118,6 +125,7 @@ func play_world():
 	switching = true
 	var next = load("res://campaign.tscn").instantiate()
 	next.progress_path = progress_path
+	next.options_path = options_path
 	next.duo = duo if cleared<=marks.size() else 0
 	next.saved_mask = saved_mask
 	next.saved_time = saved_time
@@ -131,7 +139,23 @@ func play_world():
 	queue_free()
 
 func select_action(key):
+	if listening_saved and key!="listen":
+		music.freeze_audio()
+		listening_saved = false
 	match key:
+		"listen":
+			listening_saved = not listening_saved
+			if listening_saved:
+				var level := 1
+				if cleared>=4: level = 2
+				if cleared>=6: level = 3
+				if duo: level = 5 if cleared>=11 else 4
+				music.arrange(level,3.0)
+				music.change(saved_mask,duo)
+				music.resume_music()
+			else:
+				music.freeze_audio()
+			queue_redraw()
 		"floor","play":
 			if suspended:
 				select_action("resume")
@@ -183,9 +207,9 @@ func touch(id,pos,down):
 		suspended = true
 		show_page("tower")
 		return
-	var before = [fx,music.diagnostics]
+	var before = [fx,music.diagnostics,music.offset_ms,music.mix_level]
 	super.touch(id,pos,down)
-	if before!=[fx,music.diagnostics]:
+	if before!=[fx,music.diagnostics,music.offset_ms,music.mix_level]:
 		save_options()
 
 func _input(e):
@@ -230,7 +254,9 @@ func _draw():
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+170,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("tower",x+170,y+(271 if cleared else 219),260,"Карта башни")
+			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
+			if cleared:
+				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")
 		"confirm":
 			centered(x,y+116,600,"Начать заново?",24,ICE)
 			centered(x,y+155,600,"Маршрут сбросится. Рекорд и настройки останутся.",15,"ffffff")

@@ -46,6 +46,15 @@ func capture():
 	room.music.sample_clock(1.50,0)
 	await shot(room,"-pair")
 	room.panel = true
-	room.draft = 28
+	room.draft = 20
+	room.four = true
 	await shot(room,"-editor")
+	room.panel = false
+	room.stopped = true
+	room.mixer = true
+	room.music.arrange(5,3.0)
+	await shot(room,"-mix")
+	room.cleared = 12
+	room.show_page("home")
+	await shot(room,"-home")
 	quit()

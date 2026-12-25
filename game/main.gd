@@ -6,6 +6,22 @@ const RIGHT = 532
 var LEDGES = [Rect2(0,262,686,110),Rect2(918,262,222,110),Rect2(1372,262,528,110),Rect2(1480,211,122,16),Rect2(1630,161,96,16),Rect2(1740,216,150,16)]
 var panel := false
 var draft := 0
+var four := false
+var mixer := false
+
+func required_hits()->int:
+	return 2 if four else 3
+
+func valid_score(mask:int)->bool:
+	return mask>0 and mask<=255 and (count_bits(mask)==3 or (count_bits(mask)==2 and (mask & 170)==0))
+
+func score_stage()->int:
+	if not active: return 0
+	if not raised: return 1
+	if checkpoint<2720: return 2
+	if not duo: return 3
+	return 5 if checkpoint>=5330 else 4
+
 var active := 0
 var preview := false
 var pending := false
@@ -23,6 +39,7 @@ func open_panel():
 	if near_console():
 		panel = true
 		draft = duo if second() else active
+		four = count_bits(draft)==2
 		held.clear()
 		jump = 0
 		bot.velocity = Vector2.ZERO
@@ -45,17 +62,23 @@ func edit(n:int):
 	var listening := preview
 	cancel_preview()
 	hint = ""
-	if n == 11:
+	if n == 12:
+		four = not four
+		draft = 0
+	elif n == 11:
 		panel = false
 	elif n == 8:
 		draft = 0
 	elif n < 8:
-		if count_bits(draft)<3 or draft & (1<<n):
+		if four:
+			if n>=4: return
+			n *= 2
+		if count_bits(draft)<required_hits() or draft & (1<<n):
 			draft ^= 1<<n
 		else:
 			hint = "Сначала сними один удар"
-	elif count_bits(draft)!=3:
-		hint = "Выбери три удара"
+	elif count_bits(draft)!=required_hits():
+		hint = "Выбери два удара" if four else "Выбери три удара"
 	elif n == 9:
 		if not listening:
 			preview = true
@@ -71,10 +94,11 @@ func buttons():
 	var y := s.y-111
 	var out := []
 	for i in 8:
-		out.append(Rect2(x+67*i,y,65,52))
+		out.append(Rect2(x+134*i,y,132,52) if four and i<4 else (Rect2() if four else Rect2(x+67*i,y,65,52)))
 	for i in 3:
 		out.append(Rect2(x+28+160*i,y+55,158,48))
 	out.append(Rect2(x+492,y-41,44,41))
+	out.append(Rect2(x,y-41,126,40))
 	return out
 
 func update_press():
@@ -269,7 +293,7 @@ func controls():
 func pause_game():
 	queue_redraw()
 	stopped = true
-	music.stream_paused = true
+	music.freeze_audio()
 	sound.stop()
 	held.clear()
 	jump = 0
@@ -284,6 +308,24 @@ func touch(id, pos, down):
 		return
 	if stopped and not won:
 		queue_redraw()
+		if mixer:
+			for i in 4:
+				if mix_key(i).has_point(pos):
+					if i<2:
+						music.offset_ms = clampi(music.offset_ms+[-10,10][i],-250,250)
+					else:
+						music.mix_level = clampi(music.mix_level+[-10,10][i-2],0,100)
+					return
+			if pause_action(0).has_point(pos):
+				music.offset_ms = 0
+				music.mix_level = 80
+			if pause_action(1).has_point(pos):
+				mixer = false
+			if pause_action(2).has_point(pos):
+				mixer = false
+				stopped = false
+				music.resume_music()
+			return
 		for i in 3:
 			if card(i).has_point(pos):
 				choose(i)
@@ -292,7 +334,7 @@ func touch(id, pos, down):
 			fx = not fx
 			return
 		if pause_action(1).has_point(pos):
-			music.diagnostics = not music.diagnostics
+			mixer = true
 			return
 		if not pause_action(2).has_point(pos):
 			return
@@ -353,7 +395,9 @@ func _input(e):
 			return
 		music.resume_music()
 		if panel:
-			if e.keycode in [KEY_DELETE, KEY_BACKSPACE]:
+			if e.keycode == KEY_TAB:
+				edit(12)
+			elif e.keycode in [KEY_DELETE, KEY_BACKSPACE]:
 				edit(8)
 			elif e.keycode == KEY_ESCAPE:
 				edit(11)
@@ -383,6 +427,7 @@ func _physics_process(dt):
 	if music.started:
 		play_time += dt
 	music.tick()
+	music.arrange(score_stage(),dt)
 	elapsed += dt
 	update_bridges()
 	land = maxf(0,land-dt)
@@ -1102,7 +1147,7 @@ func hud(s,y0):
 			elif bot.position.x>230:
 				msg = "←  Вернись к пульту"
 			elif idle_time>2:
-				msg = "Нажми «Пульт» и выбери три доли"
+				msg = "Нажми «Пульт» и задай ритм"
 			if msg!="":
 				plate(Rect2(cx-125,49,250,26),"031725ed","266473")
 				centered(cx-125,67,250,msg,13,ICE)
@@ -1113,25 +1158,27 @@ func hud(s,y0):
 func editor_hud(s:Vector2):
 	var targets = buttons()
 	var count = count_bits(draft)
-	var ready_to_play := count==3 and not pending
+	var ready_to_play := count==required_hits() and not pending
 	var x := s.x/2-268
 	var y := s.y-152
 	box(0,y+3,s.x,150,"020e1bf8")
 	plate(Rect2(x-8,y+1,552,148),"031825fc","33899e",10)
 	slash(x+5,y+14,4)
-	label(x+37,y+23,"ПАРА" if second() else "П Р Е С С",14)
-	var status = hint if hint else ("Прослушивание" if preview else ("Оставь паузу для прохода" if count==3 else "Выбери три доли"))
+	plate(targets[12].grow(-3),"0b3747",MINT)
+	centered(x,y+24,126,"4 доли  ⇄" if four else "8 долей  ⇄",14,MINT)
+	var status = hint if hint else ("Прослушивание" if preview else ("Оставь паузу для прохода" if count==required_hits() else ("Выбери две доли" if four else "Выбери три доли")))
 	draw_string(ThemeDB.fallback_font,Vector2(x+144,y+22),status,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(GOLD))
 	box(x+127,y+15,5,5,GOLD)
-	centered(x+420,y+23,58,str(count)+" / 3",15,MINT if count==3 else ICE)
+	centered(x+420,y+23,58,str(count)+" / "+str(required_hits()),15,MINT if count==required_hits() else ICE)
 	box(x+4,y+33,481,1,"245063")
 	var close:Vector2 = targets[11].get_center()
 	plate(Rect2(close-Vector2(13,13),Vector2(26,26)),INK,"45738a" if pending else ICE,4)
 	for d in [-1,1]:
 		draw_line(close+Vector2(-6,-6*d),close+Vector2(6,6*d),Color(ICE),2,true)
-	for i in 8:
+	for i in (4 if four else 8):
 		var r:Rect2 = targets[i]
-		var on := (draft & (1<<i))!=0
+		var step := i*2 if four else i
+		var on := (draft & (1<<step))!=0
 		if on:
 			glow(r.get_center().x,r.get_center().y,46,"06ffcd5c")
 		plate(r.grow(-2),MINT if on else "052236","bafff0" if on else "408b9c")
@@ -1139,7 +1186,7 @@ func editor_hud(s:Vector2):
 			plate(r.grow(-5),"38f5ce","22d6bd",4)
 			box(r.position.x+12,r.end.y-8,r.size.x-24,2,"069c94")
 		centered(r.position.x,r.position.y+32,r.size.x,str(i+1),21,INK if on else "b8e3ee")
-		if preview and music.cursor%8==i:
+		if preview and music.cursor%8 in [step,step+int(four)]:
 			marker(r.get_center().x,r.position.y-6)
 	for i in 3:
 		var r:Rect2 = targets[i+8]
@@ -1202,10 +1249,13 @@ func selection(s:Vector2):
 	box(0,0,s.x,s.y,"010d1be8")
 	var x := s.x/2-270
 	var y := s.y/2-153
+	if mixer:
+		mixer_hud(x,y)
+		return
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.4.7   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.8.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1226,7 +1276,7 @@ func selection(s:Vector2):
 	for i in 3:
 		var r := pause_action(i)
 		plate(r,GOLD if i==2 else "092838","ffe7a7" if i==2 else "519fae")
-		centered(r.position.x,r.position.y+28,r.size.x,["Свет  ·  "+("Вкл" if fx else "Эко"),"Ритм  ·  "+("Данные" if music.diagnostics else "Шкала"),"Продолжить"][i],14,INK if i==2 else ICE)
+		centered(r.position.x,r.position.y+28,r.size.x,["Свет  ·  "+("Вкл" if fx else "Эко"),"Звук и ритм","Продолжить"][i],14,INK if i==2 else ICE)
 
 var view_start := 0.0
 var view_end := 640.0
@@ -1244,7 +1294,7 @@ func time_label(seconds:float) -> String:
 	return "%02d:%02d.%d" % [tenths/600,(tenths/10)%60,tenths%10]
 
 func finish():
-	music.stream_paused = true
+	music.freeze_audio()
 	held.clear()
 	finished_at = Time.get_ticks_msec()
 	if best_time<=0 or play_time<best_time:
@@ -1420,7 +1470,7 @@ func line_art():
 	centered(3835,231,50,"02",15,MINT)
 	if not duo and not panel:
 		plate(Rect2(3770,143,173,27),INK,GOLD)
-		centered(3770,162,173,"Пульт 02 • три удара",13,GOLD)
+		centered(3770,162,173,"Пульт 02 • ритм",13,GOLD)
 	for i in 2:
 		var x:int = RAMS[i]
 		var y := 142+116*depth(i)
@@ -1436,3 +1486,28 @@ func line_art():
 		lamp(x-59,y-2,118,tint)
 		plate(Rect2(x-22,48,44,24),INK,tint)
 		centered(x-22,65,44,"0"+str(i+1),13,tint)
+
+func mix_key(i:int)->Rect2:
+	var s := get_viewport_rect().size
+	return Rect2(s.x/2-260+(i%2)*454,s.y/2-47+64*(i/2),66,47)
+
+func mixer_hud(x,y):
+	centered(x,y+18,540,"З В У К    /    Р Е М Ц Е Х",16,MINT)
+	for i in 5:
+		var col := MINT if i<music.stage else "688595"
+		plate(Rect2(x+108*i,y+37,104,39),"061d2f",col,5)
+		centered(x+108*i,y+60,104,music.PARTS[i],13,col)
+		box(x+108*i+6,y+69,92*music.gains[i],3,col)
+	centered(x,y+94,540,"Партии вступают по мере запуска механизмов",12,ICE)
+	for i in 4:
+		var r := mix_key(i)
+		plate(r,"093346",ICE)
+		centered(r.position.x,r.position.y+30,66,"+" if i%2 else "−",22,MINT)
+	centered(x+80,y+127,380,"Сдвиг механизмов    %+d мс" % music.offset_ms,16,GOLD)
+	centered(x+80,y+146,380,"Если звук запаздывает, нажимай плюс",12,ICE)
+	centered(x+80,y+194,380,"Громкость партий    %d%%" % music.mix_level,16,GOLD)
+	centered(x+80,y+214,380,"Сигналы прессов остаются слышны",12,ICE)
+	for i in 3:
+		var r := pause_action(i)
+		plate(r,GOLD if i==2 else "092838",ICE)
+		centered(r.position.x,r.position.y+28,r.size.x,["Сбросить","Назад","Продолжить"][i],14,INK if i==2 else ICE)

@@ -20,7 +20,7 @@ func run():
 	var total = 0
 	var viable = 0
 	for mask in 256:
-		if room.count_bits(mask)!=3:
+		if not room.valid_score(mask):
 			continue
 		total += 1
 		m.pattern = mask
@@ -45,6 +45,9 @@ func run():
 		if (mask==73 and windows>0) or (mask==7 and windows<10):
 			quit(12)
 			return
+	if total!=62:
+		quit(24)
+		return
 	print("Patterns ",total," viable ",viable)
 	m.skipped=0
 	m.max_late=0
@@ -100,7 +103,7 @@ func run():
 	if not room.held.is_empty():
 		quit(2)
 		return
-	for i in [0,1,0,1,2]:
+	for i in [0,1,0,1,0,2]:
 		room.touch(0,room.pause_action(i).get_center(),true)
 	if room.stopped or not room.fx or m.diagnostics:
 		quit(18)
@@ -201,5 +204,7 @@ func run():
 	room.sound.stop()
 	room.queue_free()
 	await process_frame
-	await create_timer(0.1).timeout
+	for tick in 15:
+		OS.delay_msec(20)
+		await process_frame
 	quit(0 if ok else 3)

@@ -31,7 +31,7 @@ func capture():
 	await shot(room,"-lift")
 	room.lift_y = 54
 	room.raised = true
-	for item in [[1950,54,"-gallery"],[3430,106,"-descent"],[5060,158,"-stairs"],[7380,262,"-tunnel"]]:
+	for item in [[2360,54,"-platform"],[3870,262,"-console"],[4520,262,"-belt"]]:
 		room.scroll = item[0]-245
 		room.bot.position = Vector2(item[0],item[1]-15)
 		room.camera_y = item[1]-262
@@ -39,4 +39,13 @@ func capture():
 			if mark<item[0]:
 				room.checkpoint = mark
 		await shot(room,item[2])
+	room.bot.position = Vector2(3860,247)
+	room.scroll = 3740
+	room.duo = 28
+	room.music.change(7,28)
+	room.music.sample_clock(1.50,0)
+	await shot(room,"-pair")
+	room.panel = true
+	room.draft = 28
+	await shot(room,"-editor")
 	quit()

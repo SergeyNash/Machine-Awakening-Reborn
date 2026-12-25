@@ -49,11 +49,18 @@ func _ready():
 		layers[1].append(wet)
 	change(0)
 
-func change(mask:int):
+func change(mask:int,pair:int=0):
 	pattern = mask
 	var pcm := PackedByteArray()
 	for i in 8:
-		pcm.append_array(layers[int(hit(i))][i])
+		var block:PackedByteArray = layers[int(hit(i))][i].duplicate()
+		for ram in 2:
+			if pair & (1<<posmod(i-ram*2,8)):
+				for j in 4500:
+					var t := float(j)/RATE
+					var pulse := 8300*exp(-23*t)*sin(TAU*((185+ram*101)*t+0.9*sin(440*t)))
+					block.encode_s16(j*2,clampi(block.decode_s16(j*2)+int(pulse),-32767,32767))
+		pcm.append_array(block)
 	var wav := AudioStreamWAV.new()
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = RATE

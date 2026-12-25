@@ -35,7 +35,7 @@ func _ready():
 			scroll = clampf(checkpoint-get_viewport_rect().size.x*0.39,0,maxf(0,8200-get_viewport_rect().size.x))
 			active = saved_mask
 			draft = active
-			music.change(active)
+			music.change(active,duo)
 			play_time = saved_time
 			deaths = saved_deaths
 			falls = saved_falls
@@ -58,6 +58,9 @@ func read_progress():
 			if str(version)=="2" and n<=marks.size()+1:
 				var mask = cfg.get_value("tower","pattern",7)
 				if typeof(mask)==TYPE_INT and mask>0 and mask<=255 and count_bits(mask)==3:
+					var pair = cfg.get_value("tower","pair",0)
+					if typeof(pair)==TYPE_INT and pair>0 and pair<256 and count_bits(pair)==3:
+						duo = pair
 					saved_mask = mask
 					cleared = n
 					saved_time = clampf(str(cfg.get_value("tower","time",0)).to_float(),0,1e7)
@@ -66,9 +69,13 @@ func read_progress():
 					return
 	notice = "Сохранение не читается. Доступна новая игра."
 
+func duo_changed():
+	save_progress()
+
 func save_progress():
 	var cfg := ConfigFile.new()
 	cfg.set_value("tower","version",2)
+	cfg.set_value("tower","pair",duo)
 	cfg.set_value("tower","pattern",active if active else 7)
 	cfg.set_value("tower","time",play_time)
 	cfg.set_value("tower","deaths",deaths)
@@ -111,6 +118,7 @@ func play_world():
 	switching = true
 	var next = load("res://campaign.tscn").instantiate()
 	next.progress_path = progress_path
+	next.duo = duo if cleared<=marks.size() else 0
 	next.saved_mask = saved_mask
 	next.saved_time = saved_time
 	next.saved_deaths = saved_deaths
@@ -141,6 +149,7 @@ func select_action(key):
 			saved_falls = 0
 			play_time = 0
 			active = 0
+			duo = 0
 			deaths = 0
 			falls = 0
 			save_progress()

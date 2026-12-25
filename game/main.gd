@@ -9,6 +9,7 @@ var draft := 0
 var active := 0
 var preview := false
 var pending := false
+var launch_step := 8
 var deaths := 0
 var cooldown := 0.0
 var passed := false
@@ -16,12 +17,12 @@ var hint := ""
 var extension := 1.0
 
 func near_console():
-	return absf(bot.position.x-160)<78 and bot.is_on_floor()
+	return absf(bot.position.x-console_x())<(99 if second() else 78) and bot.is_on_floor() and (not passed or second())
 
 func open_panel():
-	if near_console() and not passed:
+	if near_console():
 		panel = true
-		draft = active
+		draft = duo if second() else active
 		held.clear()
 		jump = 0
 		bot.velocity = Vector2.ZERO
@@ -35,7 +36,7 @@ func count_bits(mask:int) -> int:
 
 func cancel_preview():
 	if preview:
-		music.change(active)
+		music.change(active,duo)
 		preview = false
 
 func edit(n:int):
@@ -58,8 +59,9 @@ func edit(n:int):
 	elif n == 9:
 		if not listening:
 			preview = true
-			music.change(draft)
+			music.change(active,draft) if second() else music.change(draft)
 	elif n == 10:
+		launch_step = (maxi(music.cursor,0)/8+1)*8 if second() else 8
 		pending = true
 		hint = "Запуск с первой доли"
 
@@ -76,12 +78,16 @@ func buttons():
 	return out
 
 func update_press():
-	if music.cursor>=8:
+	if music.cursor>=(launch_step if pending else 8):
 		if pending:
-			active = draft
+			if second():
+				duo = draft
+				duo_changed()
+			else:
+				active = draft
 			pending = false
 			panel = false
-			music.change(active)
+			music.change(active,duo)
 		elif preview:
 			cancel_preview()
 	var last := extension
@@ -157,9 +163,9 @@ func layout():
 	extra = 6300
 	GATES = []
 	LEDGES = []
-	marks = [593,1032,1420,1890,2320,2720,3120,3840,4300,4700,5330,5780,6180,6580,7280,7720]
+	marks = [593,1032,1420,1890,2320,2720,3120,3840,4480,4700,5330,5780,6180,6580,7280,7720]
 	var start := 0
-	for pair in [[686,3],[1140,7],[1800,-1],[2040,6],[2440,2],[2840,4],[3300,-1],[3450,-1],[3600,-1],[3750,-1],[4020,1],[4420,1],[4860,-1],[4990,-1],[5120,-1],[5250,-1],[5500,6],[5900,3],[6300,7],[6750,-1],[6900,-1],[7050,-1],[7200,-1],[7440,2],[8200,-1]]:
+	for pair in [[686,3],[1140,7],[1800,-1],[2040,6],[2440,2],[2840,4],[3300,-1],[3450,-1],[3600,-1],[3750,-1],[4860,-1],[4990,-1],[5120,-1],[5250,-1],[5500,6],[5900,3],[6300,7],[6750,-1],[6900,-1],[7050,-1],[7200,-1],[7440,2],[8200,-1]]:
 		LEDGES.append(Rect2(start,262+deck(start),pair[0]-start,110))
 		start = pair[0]
 		if pair[1]>=0:
@@ -231,7 +237,7 @@ func _ready():
 		var bridge := StaticBody2D.new()
 		add_child(bridge)
 		bridge.position = Vector2(gate.x+SPAN/2,270+deck(gate.x))
-		shape(bridge,Vector2(SPAN,16),true)
+		shape(bridge,Vector2(104 if shuttle(gate) else SPAN,16),true)
 		bridges.append(bridge)
 	add_child(bot)
 	shape(bot,Vector2(18,30),false)
@@ -313,7 +319,7 @@ func touch(id, pos, down):
 		if pos.distance_to(controls()[3])<24:
 			pause_game()
 		return
-	if near_console() and not passed and (pos.distance_to(controls()[2]-Vector2(101,0))<45 or pos.distance_to(Vector2(160-scroll,238+(get_viewport_rect().size.y-360)/2))<36):
+	if near_console() and (pos.distance_to(controls()[2]-Vector2(101,0))<45 or pos.distance_to(Vector2(console_x()-scroll,238+(get_viewport_rect().size.y-360)/2))<36):
 		open_panel()
 		return
 	if pos.y < 45 and absf(pos.x-get_viewport_rect().size.x/2)<114:
@@ -415,7 +421,13 @@ func _physics_process(dt):
 	jump -= dt
 	var impact := bot.velocity.y
 	var airborne := not bot.is_on_floor()
+	if section and bot.is_on_floor():
+		for belt in BELTS:
+			if bot.position.x>=belt.x and bot.position.x<belt.y:
+				bot.position.x += belt.z*dt
 	bot.move_and_slide()
+	if section and duplex_collision(old_x):
+		return
 	if airborne and bot.is_on_floor():
 		if impact>120:
 			land = 0.16
@@ -464,15 +476,19 @@ func _draw():
 	box(0,0,s.x,s.y,"041323")
 	skyline(s,y0)
 	y0 -= roundf(camera_y)
-	draw_set_transform(Vector2(s.x*0.5-308,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
-	view_start = (308-s.x/2)/0.75 if panel else scroll
+	var focus := 3075 if second() else 308
+	draw_set_transform(Vector2(s.x*0.5-focus,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
+	view_start = (focus-s.x/2)/0.75 if panel else scroll
 	view_end = view_start+s.x/(0.75 if panel else 1.0)
 	gantry()
 	for gate in GATES:
 		if onscreen(gate.x-30,gate.x+SPAN+30):
 			if section and not panel:
 				draw_set_transform(Vector2(-roundf(scroll),y0+deck(gate.x)))
-			bridge_art(gate)
+			if shuttle(gate):
+				carriage_art(gate)
+			else:
+				bridge_art(gate)
 	if section and not panel:
 		draw_set_transform(Vector2(-roundf(scroll),y0))
 		if onscreen(1590,1800):
@@ -509,6 +525,8 @@ func _draw():
 			if not onscreen(i-35,i+55):
 				continue
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
+	if section:
+		line_art()
 	for i in marks.size():
 		if section and not panel:
 			draw_set_transform(Vector2(-roundf(scroll),y0+deck(marks[i])))
@@ -523,7 +541,7 @@ func _draw():
 		shadows()
 	particles()
 	if panel:
-		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-308,8),0,Vector2(face*0.75,0.75))
+		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-focus,8),0,Vector2(face*0.75,0.75))
 	else:
 		draw_set_transform(bot.position.round()-Vector2(roundf(scroll),-y0),0,Vector2(face,1))
 	if cooldown<0.24:
@@ -550,6 +568,13 @@ func gate_phase(gate:Vector2) -> float:
 
 func update_bridges():
 	for i in GATES.size():
+		if shuttle(GATES[i]):
+			var body: StaticBody2D = bridges[i]
+			var x := carriage(GATES[i])
+			if bot.is_on_floor() and absf(bot.position.y-body.position.y+23)<1 and absf(bot.position.x-body.position.x)<60 and bot.position.x>GATES[i].x and bot.position.x<GATES[i].x+SPAN:
+				bot.position.x += x-body.position.x
+			body.position.x = x
+			continue
 		var opened := gate_phase(GATES[i])<3
 		bridges[i].collision_layer = 0 if opened else 1
 
@@ -903,7 +928,7 @@ func near_danger() -> bool:
 	if not passed and x>LEFT-74 and x<RIGHT+10:
 		return music.hit(music.cursor+1) and music.phase>0.15
 	for gate in GATES:
-		if x>gate.x-75 and x<gate.x+SPAN+20 and gate_phase(gate)>=6.8:
+		if not shuttle(gate) and x>gate.x-75 and x<gate.x+SPAN+20 and gate_phase(gate)>=6.8:
 			return true
 	return false
 
@@ -1047,7 +1072,7 @@ func hud(s,y0):
 	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
 	if not fx:
 		label(inset+90,33,"ЭКО",10)
-	var mask:int = draft if panel else active
+	var mask:int = draft if panel else (duo if second() else active)
 	for i in 8:
 		var x := cx-99+i*25
 		var chosen := (mask & (1<<i))!=0
@@ -1083,7 +1108,7 @@ func hud(s,y0):
 				centered(cx-125,67,250,msg,13,ICE)
 	if cooldown>0:
 		plate(Rect2(cx-163,80,326,38),"071928f5",GOLD)
-		centered(cx-163,104,326,"Люк открылся! Дождись закрытия" if passed else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
+		centered(cx-163,104,326,"Дождись платформы у края" if fall_out and (absf(strike_pos.x-2556)<120 or absf(strike_pos.x-6016)<120) else "Люк открылся! Дождись закрытия" if fall_out else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
 
 func editor_hud(s:Vector2):
 	var targets = buttons()
@@ -1094,7 +1119,7 @@ func editor_hud(s:Vector2):
 	box(0,y+3,s.x,150,"020e1bf8")
 	plate(Rect2(x-8,y+1,552,148),"031825fc","33899e",10)
 	slash(x+5,y+14,4)
-	label(x+37,y+23,"П Р Е С С",14)
+	label(x+37,y+23,"ПАРА" if second() else "П Р Е С С",14)
 	var status = hint if hint else ("Прослушивание" if preview else ("Оставь паузу для прохода" if count==3 else "Выбери три доли"))
 	draw_string(ThemeDB.fallback_font,Vector2(x+144,y+22),status,HORIZONTAL_ALIGNMENT_LEFT,-1,13,Color(GOLD))
 	box(x+127,y+15,5,5,GOLD)
@@ -1156,7 +1181,7 @@ func pads(y0):
 		draw_polyline(PackedVector2Array([p-v*6+v.orthogonal()*11,p+v*6,p-v*6-v.orthogonal()*11]),Color("deffff"),3,true)
 		if i==2:
 			draw_line(p+Vector2(-11,13),p+Vector2(11,13),Color(ICE),2)
-	if near_console() and not passed:
+	if near_console():
 		var p:Vector2 = keys[2]-Vector2(101,0)
 		glow(p.x,p.y,49,"16ffcf51")
 		draw_circle(p,32,Color("073846ef"))
@@ -1166,8 +1191,8 @@ func pads(y0):
 			box(p.x-12+j*9,p.y-13+j%2*6,6,4,MINT)
 		centered(p.x-30,p.y+16,60,"Пульт",12,"ddffff")
 		if not OS.has_feature("mobile") and not DisplayServer.is_touchscreen_available():
-			plate(Rect2(146,173+y0,28,21),INK,ICE,4)
-			centered(146,188+y0,28,"E",12,ICE)
+			plate(Rect2(console_x()-scroll-14,173+y0,28,21),INK,ICE,4)
+			centered(console_x()-scroll-14,188+y0,28,"E",12,ICE)
 
 func pause_action(i:int)->Rect2:
 	var s := get_viewport_rect().size
@@ -1235,8 +1260,11 @@ func zone() -> String:
 	if section:
 		var x := bot.position.x
 		if x>=1450 and x<1820: return "ЛИФТ"
+		if x>=2310 and x<2672 or x>=5770 and x<6132: return "ПЕРЕЕЗД"
 		if x>=1820 and x<3300: return "ГАЛЕРЕЯ"
 		if x>=3300 and x<3750 or x>=6750 and x<7200: return "СПУСК"
+		if second(): return "ПАРА"
+		if x>=4450 and x<4700: return "ЛЕНТА"
 		if x>=3750 and x<4800: return "ТОННЕЛЬ"
 		if x>=4800 and x<5250: return "ПОДЪЁМ"
 		if x>=5250 and x<6750: return "МОСТ"
@@ -1311,3 +1339,100 @@ func result_hud(s:Vector2):
 	centered(x,y+176,388,("Новый рекорд" if new_record else "Лучшее время") + "   " + time_label(best_time),13,MINT)
 	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
 	centered(x+84,y+217,220,"Карта башни",15,INK)
+
+const BELTS = [Vector3(1460,1590,82),Vector3(4500,4660,-85)]
+const RAMS = [4020,4260]
+var duo := 0
+
+func second()->bool:
+	return section!=0 and bot.position.x>=3750 and bot.position.x<4450
+
+func console_x()->int:
+	return 3860 if second() else 160
+
+func duo_changed():
+	pass
+
+func shuttle(g:Vector2)->bool:
+	return g.x==2440 or g.x==5900
+
+func carriage(g:Vector2)->float:
+	return g.x+116-64*cos(gate_phase(g)*TAU/8)
+
+func carriage_art(g:Vector2):
+	var x := carriage(g)
+	box(g.x,262,232,140,"021022")
+	for h in [280,297]:
+		beam(g.x,h,232,5,"467389")
+	for i in 12:
+		box(g.x+8+i*19,290,5,3,"6999aa")
+	for dx in [-42,30]:
+		chrome(x+dx,275,12,30)
+		lamp(x+dx,285,12,MINT)
+	alloy(x-52,262,104,16)
+	lamp(x-52,262,104,MINT)
+	plate(Rect2(x-54,165,108,25),INK,MINT)
+	centered(x-54,182,108,"ПЛАТФОРМА",11,ICE)
+
+func depth(i:int)->float:
+	var pattern := draft if preview and second() else duo
+	if not pattern or music.cursor<0:
+		return 1
+	var k := posmod(music.cursor-i*2,8)
+	if pattern & (1<<k):
+		return 1-smoothstep(0.13,0.78,music.phase)
+	if pattern & (1<<((k+1)%8)):
+		return smoothstep(0.72,1,music.phase)
+	return 0
+
+func duplex_collision(old_x:float)->bool:
+	for i in 2:
+		var x:int = RAMS[i]
+		if absf(bot.position.x-x)>=68 or bot.position.y-15>=142+116*depth(i):
+			continue
+		if absf(old_x-x)>=67:
+			bot.position.x = x+signf(old_x-x)*68
+			bot.velocity.x = 0
+		else:
+			deaths += 1
+			failure(false)
+			bot.position = Vector2(checkpoint,247+deck(checkpoint))
+			bot.velocity = Vector2.ZERO
+			held.clear()
+			jump = 0
+			return true
+	return false
+
+func line_art():
+	for belt in BELTS:
+		if not onscreen(belt.x,belt.y):
+			continue
+		box(belt.x,262,belt.y-belt.x,20,INK)
+		var d := signf(belt.z)
+		for j in 7:
+			var a := Vector2(belt.x+7+fposmod(j*(belt.y-belt.x-14)/7+elapsed*belt.z,belt.y-belt.x-14),272)
+			draw_polyline(PackedVector2Array([a+Vector2(-4*d,-5),a+Vector2(3*d,0),a+Vector2(-4*d,5)]),Color(GOLD),3)
+		lamp(belt.x,262,belt.y-belt.x,GOLD)
+	if not onscreen(3770,4400):
+		return
+	chrome(3854,233,12,29)
+	plate(Rect2(3835,210,50,31),INK,MINT)
+	centered(3835,231,50,"02",15,MINT)
+	if not duo and not panel:
+		plate(Rect2(3770,143,173,27),INK,GOLD)
+		centered(3770,162,173,"Пульт 02 • три удара",13,GOLD)
+	for i in 2:
+		var x:int = RAMS[i]
+		var y := 142+116*depth(i)
+		var tint := GOLD if y>180 else MINT
+		for dx in [-42,22]:
+			chrome(x+dx,66,20,y-90)
+			alloy(x+dx-5,65,30,31)
+		alloy(x-68,46,136,28)
+		alloy(x-59,y-30,118,30)
+		box(x-59,y-15,118,13,INK)
+		for j in 9:
+			draw_line(Vector2(x-56+j*13,y-3),Vector2(x-49+j*13,y-14),Color(tint),6)
+		lamp(x-59,y-2,118,tint)
+		plate(Rect2(x-22,48,44,24),INK,tint)
+		centered(x-22,65,44,"0"+str(i+1),13,tint)

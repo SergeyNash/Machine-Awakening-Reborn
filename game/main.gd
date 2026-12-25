@@ -161,6 +161,7 @@ var light: Texture2D
 
 var section := 0
 var extra := 0
+var works := preload("res://works.gd").new()
 var marks := [593,1032,1420]
 var camera_y := 0.0
 var ride := 0.0
@@ -170,6 +171,8 @@ var lift_y := 262.0
 func deck(x:float)->float:
 	if not section:
 		return 0
+	if x>=8030 and x<8270 or x>=8580 and x<8790:
+		return -104
 	if x>=1600 and x<1800:
 		return lift_y-262
 	if x>=1800 and x<3300 or x>=5250 and x<6750:
@@ -184,18 +187,19 @@ func deck(x:float)->float:
 func layout():
 	if not section:
 		return
-	extra = 6300
+	extra = 10300
 	GATES = []
 	LEDGES = []
-	marks = [593,1032,1420,1890,2320,2720,3120,3840,4480,4700,5330,5780,6180,6580,7280,7720]
+	marks = [593,1032,1420,1890,2320,2720,3120,3840,4480,4700,5330,5780,6180,6580,7280,7720,8150,8370,8690,8880,9420,9810,10190,10500,10730,11200,11540,11730]
 	var start := 0
-	for pair in [[686,3],[1140,7],[1800,-1],[2040,6],[2440,2],[2840,4],[3300,-1],[3450,-1],[3600,-1],[3750,-1],[4860,-1],[4990,-1],[5120,-1],[5250,-1],[5500,6],[5900,3],[6300,7],[6750,-1],[6900,-1],[7050,-1],[7200,-1],[7440,2],[8200,-1]]:
-		LEDGES.append(Rect2(start,262+deck(start),pair[0]-start,110))
+	for pair in [[686,3],[1140,7],[1800,-1],[2040,6],[2440,2],[2840,4],[3300,-1],[3450,-1],[3600,-1],[3750,-1],[4860,-1],[4990,-1],[5120,-1],[5250,-1],[5500,6],[5900,3],[6300,7],[6750,-1],[6900,-1],[7050,-1],[7200,-1],[7440,2],[8030,-1],[8270,-1],[8580,-1],[8790,-1],[9000,-1],[9300,-1],[9900,-1],[10132,-1],[12200,-1]]:
+		if start not in [9000,9900]:
+			LEDGES.append(Rect2(start,262+deck(start),pair[0]-start,110))
 		start = pair[0]
 		if pair[1]>=0:
 			GATES.append(Vector2(start,pair[1]))
 			start += SPAN
-	LEDGES.append_array([Rect2(1600,54,200,16),Rect2(7780,211,122,16),Rect2(7930,161,96,16),Rect2(8040,216,150,16)])
+	LEDGES.append_array([Rect2(1600,54,200,16),Rect2(11780,211,122,16),Rect2(11930,161,96,16),Rect2(12040,216,150,16)])
 
 func follow_height(dt):
 	var target := clampf(bot.position.y-247,-208,0) if ride>0 else deck(bot.position.x)
@@ -256,13 +260,15 @@ func _ready():
 		var floor_body := StaticBody2D.new()
 		add_child(floor_body)
 		floor_body.position = rect.get_center()
-		shape(floor_body,rect.size,not (section and rect.position.x>=4860 and rect.position.x<=5250))
+		shape(floor_body,rect.size,not (section and (rect.position.x>=4860 and rect.position.x<=5250 or int(rect.position.x) in [8030,8580])))
 	for gate in GATES:
 		var bridge := StaticBody2D.new()
 		add_child(bridge)
 		bridge.position = Vector2(gate.x+SPAN/2,270+deck(gate.x))
 		shape(bridge,Vector2(104 if shuttle(gate) else SPAN,16),true)
 		bridges.append(bridge)
+	if section:
+		works.setup(self)
 	add_child(bot)
 	shape(bot,Vector2(18,30),false)
 	bot.position = Vector2(94,247)
@@ -438,7 +444,10 @@ func _physics_process(dt):
 	if panel:
 		return
 	if section:
+		works.sync(self)
 		follow_height(dt)
+		if cooldown<=0 and works.carry(self,dt):
+			return
 		if cooldown<=0 and shaft_ride(dt):
 			return
 	if cooldown>0:
@@ -470,7 +479,11 @@ func _physics_process(dt):
 		for belt in BELTS:
 			if bot.position.x>=belt.x and bot.position.x<belt.y:
 				bot.position.x += belt.z*dt
+	if section:
+		works.push(bot,dt)
 	bot.move_and_slide()
+	if section and works.contact(self):
+		return
 	if section and duplex_collision(old_x):
 		return
 	if airborne and bot.is_on_floor():
@@ -572,6 +585,8 @@ func _draw():
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
 	if section:
 		line_art()
+		if not panel and onscreen(7700,11760):
+			works.paint(self)
 	for i in marks.size():
 		if section and not panel:
 			draw_set_transform(Vector2(-roundf(scroll),y0+deck(marks[i])))
@@ -771,7 +786,7 @@ func skyline(s,y0):
 		for i in 3:
 			shaft(185+i*370,0,64+sin(elapsed*0.36)*9,265,50,Color("3efff908"))
 	var drift := roundf(scroll*0.59)
-	for j in 9:
+	for j in 13:
 		var hub := Vector2(82+690*j-drift,151+y0)
 		if hub.x>s.x+132 or hub.x< -132:
 			continue
@@ -1025,7 +1040,7 @@ func particles():
 		return
 	var t := failure_length-cooldown
 	if t<0.44:
-		if fall_out:
+		if fall_out or strike_pos.x>=7700:
 			for i in 7:
 				var pos := strike_pos+Vector2(sin(i*12)*t*81,300*t*t-80*t-i*5)
 				draw_rect(Rect2(pos,Vector2(3,5)),Color(0.14,0.9,1,1-t*2))
@@ -1117,7 +1132,7 @@ func hud(s,y0):
 	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
 	if not fx:
 		label(inset+90,33,"ЭКО",10)
-	var mask:int = draft if panel else (duo if second() else active)
+	var mask:int = draft if panel else (duo if second() or (bot.position.x>=11540 and bot.position.x<11730) else active)
 	for i in 8:
 		var x := cx-99+i*25
 		var chosen := (mask & (1<<i))!=0
@@ -1153,7 +1168,7 @@ func hud(s,y0):
 				centered(cx-125,67,250,msg,13,ICE)
 	if cooldown>0:
 		plate(Rect2(cx-163,80,326,38),"071928f5",GOLD)
-		centered(cx-163,104,326,"Дождись платформы у края" if fall_out and (absf(strike_pos.x-2556)<120 or absf(strike_pos.x-6016)<120) else "Люк открылся! Дождись закрытия" if fall_out else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
+		centered(cx-163,104,326,works.advice(strike_pos.x) if strike_pos.x>=7700 else "Дождись платформы у края" if fall_out and (absf(strike_pos.x-2556)<120 or absf(strike_pos.x-6016)<120) else "Люк открылся! Дождись закрытия" if fall_out else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
 
 func editor_hud(s:Vector2):
 	var targets = buttons()
@@ -1255,7 +1270,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.8.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.9.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1309,6 +1324,7 @@ func zone() -> String:
 		return "ПРЕСС"
 	if section:
 		var x := bot.position.x
+		if x>=7700: return works.zone(x)
 		if x>=1450 and x<1820: return "ЛИФТ"
 		if x>=2310 and x<2672 or x>=5770 and x<6132: return "ПЕРЕЕЗД"
 		if x>=1820 and x<3300: return "ГАЛЕРЕЯ"
@@ -1388,7 +1404,7 @@ func result_hud(s:Vector2):
 		centered(left,y+149,120,[time_label(play_time),str(deaths+1),str(falls)][i],17,"e3ffff")
 	centered(x,y+176,388,("Новый рекорд" if new_record else "Лучшее время") + "   " + time_label(best_time),13,MINT)
 	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
-	centered(x+84,y+217,220,"Карта башни",15,INK)
+	centered(x+84,y+217,220,"Меню" if record_path=="user://practice90.cfg" else "Карта башни",15,INK)
 
 const BELTS = [Vector3(1460,1590,82),Vector3(4500,4660,-85)]
 const RAMS = [4020,4260]

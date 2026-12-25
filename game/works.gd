@@ -1,0 +1,253 @@
+extends RefCounted
+
+const AQUA = "43ffdb"
+const AMBER = "ffb943"
+const RED = "ff634c"
+const START = 8940
+const END = 9350
+const HUB = Vector2(9630,157)
+const GUN = 11100
+const BEAMS = [11420,11670]
+var phase := 0.0
+var rail:StaticBody2D
+var attached := false
+var travelled := false
+var head := Vector2(START,190)
+var length := 0.0
+var arm := Vector2.ZERO
+var round_x := 0.0
+var pulses := [false,false]
+var warning := [false,false]
+
+func setup(room):
+	rail = StaticBody2D.new()
+	room.add_child(rail)
+	room.shape(rail,Vector2(232,16),true)
+	sync(room)
+
+func sync(room):
+	phase = fposmod(room.music.cursor+room.music.phase,8.0)
+	var u := smoothstep(0.7,3.8,phase)-smoothstep(4.7,7.8,phase)
+	head = Vector2(lerpf(START,END,u),192-87*sin(PI*u))
+	arm = HUB+Vector2.DOWN.rotated(phase*TAU/8)*99
+	length = 232*(smoothstep(1,2,phase)-smoothstep(6.5,7.5,phase))
+	rail.position = Vector2(9900+length-116,270)
+	rail.collision_layer = int(length>0)
+	round_x = GUN-60*phase
+	for i in 2:
+		var mask:int = room.active if i==0 else room.duo
+		var k := floori(phase)
+		pulses[i] = (mask & (1<<k))!=0 and room.music.phase<0.72
+		warning[i] = (mask & (1<<((k+1)%8)))!=0 and room.music.phase>=0.35
+
+func carry(r,dt)->bool:
+	var b:CharacterBody2D = r.bot
+	if travelled:
+		b.position.x = maxf(9313,b.position.x)
+		return false
+	if not attached and b.position.x>=START and b.position.x<9300:
+		b.position.x = START
+		b.velocity.x = 0
+		if b.is_on_floor() and phase<0.7:
+			attached = true
+	if not attached:
+		return false
+	r.jump = 0
+	b.velocity = Vector2.ZERO
+	b.position = head+Vector2(0,55)
+	r.scroll = lerpf(r.scroll,b.position.x-r.get_viewport_rect().size.x*0.39,1-exp(-10*dt))
+	if phase>=3.8 and phase<5:
+		b.position = Vector2(END,247)
+		attached = false
+		travelled = true
+	return true
+
+func push(b:CharacterBody2D,dt:float):
+	var x := b.position.x
+	if b.is_on_floor():
+		if x>=7910 and x<8030 or x>=8460 and x<8580 and phase<2:
+			b.velocity.y = -550
+		if x>=10250 and x<10450:
+			b.position.x += (106 if phase<4 else -106)*dt
+
+func danger(p:Vector2)->bool:
+	if p.distance_to(Geometry2D.get_closest_point_to_segment(p,HUB,arm))<25:
+		return true
+	if absf(p.x-10600)<24 and phase<3:
+		return true
+	if phase<4 and absf(p.x-round_x)<21 and absf(p.y-242)<25:
+		return true
+	for i in 2:
+		if pulses[i] and absf(p.x-BEAMS[i])<13:
+			return true
+	return false
+
+func contact(r)->bool:
+	if r.bot.position.x<9400 or not danger(r.bot.position):
+		return false
+	r.failure(false)
+	r.deaths += 1
+	r.held.clear()
+	r.jump = 0
+	r.grace = 0
+	r.bot.velocity = Vector2.ZERO
+	r.bot.position = Vector2(r.checkpoint,247+r.deck(r.checkpoint))
+	return true
+
+func zone(x:float)->String:
+	if x<8270: return "ТУРБИНА"
+	if x<8790: return "ПАР"
+	if x<9450: return "МАГНИТ"
+	if x<9780: return "РОТОР"
+	if x<10200: return "МОСТ"
+	if x<10470: return "РЕВЕРС"
+	if x<10700: return "РАЗРЯД"
+	if x<11180: return "СНАРЯД"
+	if x<11720: return "ЛАЗЕРЫ"
+	return "ВЫХОД"
+
+func advice(x:float)->String:
+	if x<9500: return "Дождись захвата под магнитом"
+	if x<9780: return "Проходи, когда лопасть уходит вверх"
+	if x<10200: return "Дождись полного выдвижения моста"
+	if x<10700: return "Дождись, пока погаснет дуга"
+	if x<11180: return "Перепрыгни снаряд или пережди залп"
+	return "Проходи между ударами пульта"
+
+func signboard(r,x,y,title,c,w=144):
+	r.plate(Rect2(x-w/2,y,w,25),"031829ed",c,5)
+	r.centered(x-w/2,y+17,w,title,11,c)
+
+func paint(r):
+	for x in [7970,8520]:
+		if not r.onscreen(x-110,x+100): continue
+		var steam:bool = x==8520
+		var on:bool = not steam or phase<2
+		var c := AQUA if on else AMBER
+		r.alloy(x-59,262,118,36)
+		for j in 8:
+			r.box(x-54+j*14,266,10,26,"011524")
+			r.box(x-53+j*14,270,8,2,c)
+		if not steam:
+			for dx in [-31,31]:
+				var hub := Vector2(x+dx,289)
+				r.draw_circle(hub,23,Color("021326"))
+				for k in 6:
+					var v := Vector2.RIGHT.rotated(TAU*(k/6.0+phase/2))
+					r.draw_line(hub+v*5,hub+v.rotated(0.35)*20,Color("72caca"),6)
+				r.draw_circle(hub,5,Color(AMBER))
+		if on:
+			for j in 11:
+				var p := fposmod(j*0.371+phase*0.55,1)
+				var a := Vector2(x-52+j*8,256-139*p)
+				if steam:
+					r.draw_circle(a,6+p*19,Color(0.74,0.98,1,0.42*(1-p)))
+				else:
+					r.draw_line(a,a+Vector2(0,-25),Color(0.3,1,0.96,0.7*(1-p)),2)
+			for k in 3:
+				var tip := Vector2(x,231-k*39-fposmod(phase,1)*18)
+				r.draw_polyline(PackedVector2Array([tip+Vector2(-13,10),tip,tip+Vector2(13,10)]),Color(AQUA),3)
+		signboard(r,x,83,"ПАР   ↑" if steam and on else "ЖДИ СТРУЮ" if steam else "ПОТОК   ↑",c,114)
+	if r.onscreen(8860,9420):
+		r.beam(8870,57,554,17,"275175")
+		for i in 32:
+			r.box(8890+i*16,60,8,3,"8ebdcc")
+		var x := head.x
+		var y := head.y
+		r.chrome(x-8,68,16,y-68)
+		r.alloy(x-38,53,76,23)
+		r.alloy(x-36,y-14,72,25)
+		for d in [-1,1]:
+			r.alloy(x+24*d-10,y,20,28)
+			r.lamp(x+24*d-9,y+24,18,AQUA)
+		r.glow(x,y+30,54,AQUA)
+		for k in 3:
+			r.draw_arc(head+Vector2(0,12),17+k*6,0.65,2.49,18,Color(AQUA),1.5)
+		if not travelled and not attached:
+			signboard(r,START-83,134,"ВСТАНЬ ПОД МАГНИТ",AMBER,162)
+			r.lamp(START-19,259,38,AMBER)
+		for n in 10:
+			r.box(9010+n*30,302,16,2,"ff894a")
+	if r.onscreen(9490,9760):
+		r.chrome(9619,0,22,157)
+		r.draw_arc(HUB,99,0,TAU,64,Color("3b7590"),2)
+		for j in 32:
+			var v := Vector2.DOWN.rotated(j*TAU/32)
+			r.draw_line(HUB+v*92,HUB+v*98,Color(AMBER if j%4==0 else "5490a8"),3)
+		r.draw_line(HUB,arm,Color("021221"),28)
+		r.draw_line(HUB,arm,Color("406084"),19)
+		r.draw_line(HUB,arm,Color(AMBER),4)
+		r.draw_circle(HUB,23,Color("061627"))
+		r.draw_circle(HUB,14,Color("83aabb"))
+		r.draw_circle(HUB,7,Color("10233f"))
+		r.draw_circle(arm,17,Color("471822"))
+		r.draw_circle(arm,12,Color(RED))
+		r.glow(arm.x,arm.y,46,RED)
+		r.draw_circle(arm,5,Color("fff1bf"))
+	if r.onscreen(9880,10150):
+		r.box(9900,262,232,140,"021022")
+		for i in range(0,int(length),29):
+			var w := minf(29,length-i)
+			if w>6:
+				r.alloy(9900+i,262,w,22)
+		if length>1:
+			r.box(9900,262,length,3,AQUA if phase<5.5 else AMBER)
+		signboard(r,10016,159,"ПЕРЕХОДИ" if phase>=2 and phase<3.6 else "МОСТ   /   ЖДИ",AQUA if phase>=2 and phase<3.6 else AMBER)
+	if r.onscreen(10240,10460):
+		var d := 1 if phase<4 else -1
+		var c := AQUA if d==1 else AMBER
+		r.box(10250,262,200,24,"041629")
+		for j in 10:
+			var p := Vector2(10258+fposmod(j*18+phase*d*36,180),274)
+			r.draw_polyline(PackedVector2Array([p+Vector2(-5*d,-6),p+Vector2(3*d,0),p+Vector2(-5*d,6)]),Color(c),3)
+		r.box(10250,262,200,2,c)
+		signboard(r,10350,160,"РЕВЕРС   →" if d==1 else "РЕВЕРС   ←",c,115)
+	if r.onscreen(10540,10660):
+		var c := RED if phase<3 else AMBER if phase>=7 else AQUA
+		r.chrome(10589,0,22,96)
+		for y in [88,262]:
+			r.alloy(10572,y,56,19)
+			r.lamp(10583,y+8,34,c)
+		if phase<3 or phase>=7:
+			for i in 3:
+				var p := Vector2(10600,106)
+				for k in range(1,14):
+					var q := Vector2(10600+sin(k*44+i*4+floor(phase*15))*11,106+12*k)
+					if phase<3 or k<4:
+						r.draw_line(p,q,Color("85dbff" if i else "ffcb76"),2)
+					p = q
+			r.glow(10600,170,96,"3b97ff83")
+		signboard(r,10600,59,"РАЗРЯД" if phase<3 else "ИСКРЫ" if phase>=7 else "СВОБОДНО",c,116)
+	if r.onscreen(10780,11170):
+		r.chrome(GUN-9,0,18,179)
+		r.alloy(GUN-29,163,58,43)
+		r.lamp(GUN-18,192,36,AMBER if phase>7 else RED)
+		for j in 11:
+			r.box(10860+j*21,242,9,1,"df713f")
+		if phase<4:
+			r.glow(round_x,242,48,RED)
+			r.box(round_x,238,34,8,"ff693899")
+			r.draw_circle(Vector2(round_x,242),11,Color(RED))
+			r.draw_circle(Vector2(round_x,242),6,Color("fff8ce"))
+		signboard(r,10944,136,"ПРЫГАЙ   ↑" if phase<4 else "ЗАЛП   ←" if phase>7 else "СВОБОДНО",AMBER if phase<4 or phase>7 else AQUA)
+	for i in 2:
+		var x:int = BEAMS[i]
+		if not r.onscreen(x-100,x+100): continue
+		var c := RED if pulses[i] else AMBER if warning[i] else AQUA
+		r.chrome(x-9,0,18,118)
+		r.alloy(x-26,92,52,29)
+		for y in [116,262]:
+			r.lamp(x-16,y,32,c)
+		if pulses[i]:
+			r.box(x-8,122,16,139,"ff373858")
+			r.box(x-3,122,6,139,RED)
+			r.box(x-1,122,2,139,"fffaca")
+			r.glow(x,185,84,"ff483663")
+		elif warning[i]:
+			for k in 9:
+				r.box(x-1,124+k*15,2,7,c)
+		signboard(r,x,54,"ПУЛЬТ   0"+str(i+1),c,122)
+		var pattern:int = r.active if i==0 else r.duo
+		for k in 8:
+			r.box(x-54+14*k,81,10,6,AMBER if pattern & (1<<k) else "24506a")
+			if k==int(phase): r.box(x-54+14*k,89,10,2,"ffffff")

@@ -1,6 +1,7 @@
 extends "res://main.gd"
 
 const WORLDS = ["Ремцех","Реактор","Литейная","Разгон","Приливы","Призма","Всплеск","Ядро"]
+var practice := false
 var screen := "home"
 var cleared := 0
 var saved_mask := 7
@@ -17,7 +18,7 @@ var listening_saved := false
 
 func _ready():
 	section = 1
-	record_path = "user://workshop60.cfg"
+	record_path = "user://practice90.cfg" if practice else "user://workshop90.cfg"
 	super._ready()
 	var cfg := ConfigFile.new()
 	if cfg.load(options_path)==OK:
@@ -30,12 +31,13 @@ func _ready():
 	else:
 		if cleared>0 and cleared<=marks.size():
 			checkpoint = marks[cleared-1]
+			works.travelled = checkpoint>=9300
 			passed = true
 			raised = checkpoint>=1800
 			lift_y = 54 if raised else 262
 			camera_y = deck(checkpoint)
 			bot.position = Vector2(checkpoint,247+camera_y)
-			scroll = clampf(checkpoint-get_viewport_rect().size.x*0.39,0,maxf(0,8200-get_viewport_rect().size.x))
+			scroll = clampf(checkpoint-get_viewport_rect().size.x*0.39,0,maxf(0,1900+extra-get_viewport_rect().size.x))
 			active = saved_mask
 			draft = active
 			music.change(active,duo)
@@ -59,14 +61,14 @@ func read_progress():
 			if str(version)=="1" and n<=3:
 				cleared = [0,3,8,11][n]
 				return
-			if str(version)=="2" and n<=marks.size()+1:
+			if str(version) in ["2","3"] and n<=(17 if str(version)=="2" else marks.size()+1):
 				var mask = cfg.get_value("tower","pattern",7)
 				if typeof(mask)==TYPE_INT and valid_score(mask):
 					var pair = cfg.get_value("tower","pair",0)
 					if typeof(pair)==TYPE_INT and valid_score(pair):
 						duo = pair
 					saved_mask = mask
-					cleared = n
+					cleared = 16 if str(version)=="2" and n==17 else n
 					saved_time = clampf(str(cfg.get_value("tower","time",0)).to_float(),0,1e7)
 					saved_deaths = maxi(0,str(cfg.get_value("tower","deaths",0)).to_int())
 					saved_falls = maxi(0,str(cfg.get_value("tower","falls",0)).to_int())
@@ -77,8 +79,9 @@ func duo_changed():
 	save_progress()
 
 func save_progress():
+	if practice: return
 	var cfg := ConfigFile.new()
-	cfg.set_value("tower","version",2)
+	cfg.set_value("tower","version",3)
 	cfg.set_value("tower","pair",duo)
 	cfg.set_value("tower","pattern",active if active else 7)
 	cfg.set_value("tower","time",play_time)
@@ -124,6 +127,7 @@ func play_world():
 		return
 	switching = true
 	var next = load("res://campaign.tscn").instantiate()
+	next.practice = practice
 	next.progress_path = progress_path
 	next.options_path = options_path
 	next.duo = duo if cleared<=marks.size() else 0
@@ -143,6 +147,17 @@ func select_action(key):
 		music.freeze_audio()
 		listening_saved = false
 	match key:
+		"try":
+			practice = true
+			cleared = 16
+			saved_mask = 7
+			duo = 20
+			saved_time = 0
+			saved_deaths = 0
+			saved_falls = 0
+			play_world()
+		"leave":
+			get_tree().reload_current_scene()
 		"listen":
 			listening_saved = not listening_saved
 			if listening_saved:
@@ -198,6 +213,9 @@ func touch(id,pos,down):
 					return
 		return
 	if down and won and Time.get_ticks_msec()-finished_at>450:
+		if practice:
+			select_action("leave")
+			return
 		won = false
 		stopped = true
 		show_page("tower")
@@ -216,7 +234,7 @@ func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
 		if screen!="":
 			if e.keycode==KEY_ESCAPE:
-				select_action("resume" if suspended else "home")
+				select_action("resume" if suspended else ("leave" if practice else "home"))
 			elif e.keycode in [KEY_ENTER,KEY_SPACE] and actions.size():
 				select_action(actions.keys()[0])
 
@@ -253,7 +271,8 @@ func _draw():
 			centered(x,y+145,600,"Р Е М Ц Е Х     /     %d%%" % percent(),12,GOLD)
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
-			action("new",x+170,y+(219 if cleared else 167),260,"Новая игра",not cleared)
+			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
+			action("try",x+308,y+(219 if cleared else 167),260,"Проба 0.9")
 			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
 			if cleared:
 				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")
@@ -274,7 +293,9 @@ func _draw():
 			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
 			centered(x,y+173,255,"Остальные миры в разработке",12,ICE)
 			action("play",x+23,y+211,210,"Вернуться" if suspended else "В Ремцех",true)
-			if not suspended:
+			if practice:
+				action("leave",x+23,y+267,210,"Завершить пробу")
+			elif not suspended:
 				action("home",x+23,y+267,210,"Меню")
 			for i in WORLDS.size():
 				var top := y+284-i*37

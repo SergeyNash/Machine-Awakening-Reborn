@@ -48,8 +48,28 @@ func run():
 	r.active = 7
 	var checked := false
 	var last := 0
-	for t in 6000:
+	for t in 12500:
 		r.music.sample_clock((t%180)/60.0,0)
+		if r.tower.level>=0:
+			var sh = r.tower
+			var px = r.bot.position.x-sh.X
+			r.held.clear()
+			if sh.editing:
+				for j in 4:
+					if sh.expected() & (1<<j):
+						r.touch(7,sh.cell(r.get_viewport_rect().size,j).get_center(),true)
+			elif sh.target==-1 and sh.ending==0:
+				if sh.near(r)==1:
+					r.touch(7,sh.control(r),true)
+				else:
+					var direction = 1 if sh.level%2==0 else -1
+					r.held[1] = 1 if direction==1 else 0
+					if r.bot.is_on_floor() and ((direction==1 and px>208 and px<255) or (direction==-1 and px<390 and px>345) or (sh.level==6 and ((px>590 and px<629) or (px>790 and px<829)))):
+						r.jump=0.13
+			await physics_frame
+			if t%120==0: print("Shaft ",sh.level," ",px," ",r.bot.position.y," ",sh.target)
+			if r.won or r.deaths>1: break
+			continue
 		if t>=46:
 			r.held[1] = 1
 		var x = r.bot.position.x

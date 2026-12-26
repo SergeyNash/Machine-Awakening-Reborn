@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      web:
+        description: Build Web on explicit request
+        type: boolean
+        default: false
 permissions:
   contents: read
   pages: read
@@ -25,8 +30,8 @@ jobs:
           unzip -q /tmp/g.zip -d /tmp
           sudo install /tmp/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
           dst="$HOME/.local/share/godot/export_templates/4.8.stable"
-          mkdir -p "$dst" build/web
-          unzip -qj /tmp/t.zip 'templates/android*' 'templates/web*' -d "$dst"
+          mkdir -p "$dst" build
+          unzip -qj /tmp/t.zip 'templates/android*' -d "$dst"
           sed -i "s/BUILD = \"dev\"/BUILD = \"${GITHUB_SHA:0:8}\"/" game/main.gd
           sed -i "s/version\/code=1/version\/code=$GITHUB_RUN_NUMBER/" game/export_presets.cfg
       - name: Check scene and controls
@@ -38,6 +43,8 @@ jobs:
           grep -q "Campaign OK" /tmp/campaign.log
           timeout 45 godot --headless --path game --fixed-fps 60 -s test_world.gd | tee /tmp/world.log
           grep -q "World OK" /tmp/world.log
+          timeout 45 godot --headless --path game --fixed-fps 60 -s test_shaft.gd | tee /tmp/shaft.log
+          grep -q "Shaft resume, fall and descent OK" /tmp/shaft.log
       - name: Render workshop
         continue-on-error: true
         run: |
@@ -48,15 +55,20 @@ jobs:
           name: Workshop
           path: build/workshop*.png
       - name: Export Web
+        if: github.event_name == 'workflow_dispatch' && inputs.web
         run: |
+          mkdir -p build/web
+          unzip -qj /tmp/t.zip 'templates/web*' -d "$HOME/.local/share/godot/export_templates/4.8.stable"
           godot --headless --path game --export-release Web ../build/web/index.html
           test -s build/web/index.wasm
           test -s build/web/index.pck
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' && inputs.web
         with:
           name: Reborn-Web
           path: build/web/
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && inputs.web
         with:
           path: build/web
       - name: Export signed test APK
@@ -76,19 +88,20 @@ jobs:
           cfg=$(find ~/.config/godot -name 'editor_settings-4*.tres' | head -1)
           sed -i '/^export\/android\//d' "$cfg"
           printf '\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$key" >> "$cfg"
-          godot --headless --path game --export-debug Android ../build/Reborn-0.10.0.apk
+          godot --headless --path game --export-debug Android ../build/Reborn-0.11.0.apk
           cd build
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs Reborn-0.10.0.apk | tee certificate.txt
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs Reborn-0.11.0.apk | tee certificate.txt
           grep -q "certificate SHA-256 digest" certificate.txt
-          sha256sum Reborn-0.10.0.apk > SHA256.txt
+          sha256sum Reborn-0.11.0.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Reborn-Android
           path: |
-            build/Reborn-0.10.0.apk
+            build/Reborn-0.11.0.apk
             build/SHA256.txt
             build/certificate.txt
       - id: hosting
+        if: github.event_name == 'workflow_dispatch' && inputs.web
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

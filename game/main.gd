@@ -161,6 +161,7 @@ var light: Texture2D
 
 var section := 0
 var extra := 0
+var tower := preload("res://shaft.gd").new()
 var works := preload("res://works.gd").new()
 var marks := [593,1032,1420]
 var camera_y := 0.0
@@ -296,6 +297,7 @@ func _ready():
 		bridges.append(bridge)
 	if section:
 		works.setup(self)
+		tower.setup(self)
 	add_child(bot)
 	shape(bot,Vector2(18,30),false)
 	bot.position = Vector2(94,247)
@@ -382,6 +384,7 @@ func touch(id, pos, down):
 	music.resume_music()
 	if cooldown>0:
 		return
+	if tower.level>=0 and tower.tap(self,pos): return
 	if pos.x<120 and pos.y<44:
 		fx = not fx
 		return
@@ -427,6 +430,7 @@ func _input(e):
 			touch(-1,pause_action(2).get_center(),true)
 			return
 		music.resume_music()
+		if tower.level>=0 and tower.key(self,e.keycode): return
 		if panel:
 			if e.keycode == KEY_TAB:
 				edit(12)
@@ -463,6 +467,9 @@ func _physics_process(dt):
 	music.arrange(score_stage(),dt)
 	elapsed += dt
 	terrain.update(self,bot.position,get_viewport_rect().size)
+	if tower.level>=0:
+		tower.tick(self,dt)
+		return
 	update_bridges()
 	land = maxf(0,land-dt)
 	braking = maxf(0,braking-dt)
@@ -547,7 +554,12 @@ func _physics_process(dt):
 	won = passed and bot.position.x > 1780+extra and bot.position.y < 205 and bot.is_on_floor()
 
 	if won:
-		finish()
+		if section:
+			won = false
+			held.clear()
+			tower.arrive(self,0,86)
+		else:
+			finish()
 
 func box(x,y,w,h,color):
 	draw_rect(Rect2(x,y,w,h),Color(color))
@@ -560,6 +572,9 @@ func _draw():
 	var y0 := roundf((s.y-360)/2)
 	box(0,0,s.x,s.y,"041323")
 	skyline(s,y0)
+	if tower.level>=0:
+		tower.paint(self,s,y0)
+		return
 	y0 -= roundf(camera_y)
 	var focus := 3075 if second() else 308
 	draw_set_transform(Vector2(s.x*0.5-focus,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
@@ -1304,7 +1319,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.10.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.11.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1354,6 +1369,7 @@ func finish():
 		record.save(record_path)
 
 func zone() -> String:
+	if tower.level>=0: return "ШАХТА  %02d" % tower.level
 	if not passed:
 		return "ПРЕСС"
 	if section:
@@ -1382,7 +1398,7 @@ func exit_art():
 	for i in 5:
 		box(1760+i*4,136,92-i*8,80,"31f6cb38")
 	plate(Rect2(1758,115,96,18),"031725",MINT,4)
-	centered(1758,128,96,"В Ы Х О Д",11,MINT)
+	centered(1758,128,96,"ШАХТА  ↑" if section else "В Ы Х О Д",11,MINT)
 	var w := roundi(48*(1-opening))
 	for side in [-1,1]:
 		var x: int = 1806+side*50
@@ -1439,7 +1455,7 @@ func result_hud(s:Vector2):
 		centered(left,y+149,120,[time_label(play_time),str(deaths+1),str(falls)][i],17,"e3ffff")
 	centered(x,y+176,388,("Новый рекорд" if new_record else "Лучшее время") + "   " + time_label(best_time),13,MINT)
 	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
-	centered(x+84,y+217,220,"Меню" if record_path=="user://practice90.cfg" else "Карта башни",15,INK)
+	centered(x+84,y+217,220,"Меню" if record_path=="user://practice110.cfg" else "Карта башни",15,INK)
 
 const BELTS = PLAN.BELTS
 const RAMS = PLAN.RAMS

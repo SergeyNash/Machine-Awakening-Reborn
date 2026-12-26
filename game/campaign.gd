@@ -5,6 +5,7 @@ var practice := false
 var screen := "home"
 var cleared := 0
 var saved_mask := 7
+var landing := -1
 var saved_time := 0.0
 var saved_deaths := 0
 var saved_falls := 0
@@ -18,7 +19,7 @@ var listening_saved := false
 
 func _ready():
 	section = 1
-	record_path = "user://practice90.cfg" if practice else "user://workshop90.cfg"
+	record_path = "user://practice110.cfg" if practice else "user://workshop110.cfg"
 	super._ready()
 	var cfg := ConfigFile.new()
 	if cfg.load(options_path)==OK:
@@ -45,10 +46,19 @@ func _ready():
 			play_time = saved_time
 			deaths = saved_deaths
 			falls = saved_falls
+			if landing>=0:
+				tower.arrive(self,landing,tower.side(landing-1),false)
+				scroll = tower.X+300-get_viewport_rect().size.x/2
+				camera_y = tower.height(landing)-261
 		music.resume_music()
 
+func save_landing():
+	cleared = marks.size()
+	landing = tower.level
+	save_progress()
+
 func percent():
-	return 100 if cleared>marks.size() else floori(100.0*cleared/(marks.size()+1))
+	return 100 if cleared>marks.size() else floori(100.0*(cleared+landing+1)/(marks.size()+8))
 
 func read_progress():
 	var cfg := ConfigFile.new()
@@ -61,7 +71,7 @@ func read_progress():
 			if str(version)=="1" and n<=3:
 				cleared = [0,3,8,11][n]
 				return
-			if str(version) in ["2","3"] and n<=(17 if str(version)=="2" else marks.size()+1):
+			if str(version) in ["2","3","4"] and n<=(17 if str(version)=="2" else marks.size()+1):
 				var mask = cfg.get_value("tower","pattern",7)
 				if typeof(mask)==TYPE_INT and valid_score(mask):
 					var pair = cfg.get_value("tower","pair",0)
@@ -69,6 +79,14 @@ func read_progress():
 						duo = pair
 					saved_mask = mask
 					cleared = 16 if str(version)=="2" and n==17 else n
+					if str(version)=="3" and n==marks.size()+1:
+						cleared = marks.size()
+						landing = 0
+					if str(version)=="4" and n==marks.size():
+						landing = clampi(str(cfg.get_value("tower","landing",-1)).to_int(),-1,6)
+						tower.code = 5 if mask&1 else 10
+						tower.unlocked = str(cfg.get_value("tower","locks",0)).to_int() & 20
+						tower.secret = str(cfg.get_value("tower","hidden",false))=="true"
 					saved_time = clampf(str(cfg.get_value("tower","time",0)).to_float(),0,1e7)
 					saved_deaths = maxi(0,str(cfg.get_value("tower","deaths",0)).to_int())
 					saved_falls = maxi(0,str(cfg.get_value("tower","falls",0)).to_int())
@@ -81,7 +99,10 @@ func duo_changed():
 func save_progress():
 	if practice: return
 	var cfg := ConfigFile.new()
-	cfg.set_value("tower","version",3)
+	cfg.set_value("tower","version",4)
+	cfg.set_value("tower","landing",landing)
+	cfg.set_value("tower","locks",tower.unlocked)
+	cfg.set_value("tower","hidden",tower.secret)
 	cfg.set_value("tower","pair",duo)
 	cfg.set_value("tower","pattern",active if active else 7)
 	cfg.set_value("tower","time",play_time)
@@ -136,7 +157,12 @@ func play_world():
 	next.saved_deaths = saved_deaths
 	next.saved_falls = saved_falls
 	next.screen = ""
-	next.cleared = cleared
+	next.cleared = 0 if cleared>marks.size() else cleared
+	if cleared==marks.size() and landing>=0:
+		next.landing = landing
+		next.tower.unlocked = tower.unlocked
+		next.tower.code = 5 if saved_mask&1 else 10
+		next.tower.secret = tower.secret
 	next.notice = notice
 	get_tree().root.add_child(next)
 	get_tree().current_scene = next
@@ -149,7 +175,10 @@ func select_action(key):
 	match key:
 		"try":
 			practice = true
-			cleared = 12
+			cleared = marks.size()
+			landing = 0
+			tower.unlocked = 0
+			tower.secret = false
 			saved_mask = 7
 			duo = 20
 			saved_time = 0
@@ -183,6 +212,7 @@ func select_action(key):
 				select_action("reset")
 		"reset":
 			cleared = 0
+			landing = -1
 			saved_time = 0
 			saved_deaths = 0
 			saved_falls = 0
@@ -220,7 +250,7 @@ func touch(id,pos,down):
 		stopped = true
 		show_page("tower")
 		return
-	if down and not won and not stopped and not panel and pos.x<inset+120 and pos.y<44:
+	if down and not won and not stopped and not panel and not tower.editing and pos.x<inset+120 and pos.y<44:
 		pause_game()
 		suspended = true
 		show_page("tower")
@@ -239,7 +269,7 @@ func _input(e):
 				select_action(actions.keys()[0])
 
 			return
-		if e.keycode==KEY_M and not stopped and not won and not panel:
+		if e.keycode==KEY_M and not tower.editing and not stopped and not won and not panel:
 			touch(-1,Vector2(inset+20,24),true)
 			return
 	var old_fx = fx
@@ -272,7 +302,7 @@ func _draw():
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("try",x+308,y+(219 if cleared else 167),260,"Проба 0.10")
+			action("try",x+308,y+(219 if cleared else 167),260,"Шахта 0.11")
 			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
 			if cleared:
 				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")
@@ -291,7 +321,7 @@ func _draw():
 			centered(x,y+78,255,"БАШНЯ",28,ICE)
 			centered(x,y+109,255,"М И Р    0 1   /   0 8",12,GOLD)
 			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
-			centered(x,y+173,255,"Остальные миры в разработке",12,ICE)
+			centered(x,y+173,255,"Ворота Реактора • скоро" if percent()==100 else "Остальные миры в разработке",12,ICE)
 			action("play",x+23,y+211,210,"Вернуться" if suspended else "В Ремцех",true)
 			if practice:
 				action("leave",x+23,y+267,210,"Завершить пробу")

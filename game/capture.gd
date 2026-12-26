@@ -22,7 +22,6 @@ func capture():
 	room.active = 7
 	room.passed = true
 	room.music.change(7)
-	room.music.sample_clock(1.63,0)
 	room.duo = 20
 	room.raised = true
 	for item in [[9480,0.84,"-pendulum"],[10850,1.9,"-arrow"],[5055,1.0,"-lift"]]:

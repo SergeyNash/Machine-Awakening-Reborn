@@ -11,6 +11,7 @@ const BEAMS = [11420,11670]
 var phase := 0.0
 var rail:StaticBody2D
 var attached := false
+var returning := false
 var travelled := false
 var head := Vector2(START,190)
 var length := 0.0
@@ -42,24 +43,31 @@ func sync(room):
 
 func carry(r,dt)->bool:
 	var b:CharacterBody2D = r.bot
-	if travelled:
-		b.position.x = maxf(9313,b.position.x)
-		return false
+	if travelled and not attached:
+		if b.position.x>END or b.position.x<9300: return false
+		b.position.x = END
+		b.velocity.x = 0
+		if b.is_on_floor() and phase>=3.8 and phase<4.7:
+			attached = true
+			returning = true
+		else:
+			return false
 	if not attached and b.position.x>=START and b.position.x<9300:
 		b.position.x = START
 		b.velocity.x = 0
 		if b.is_on_floor() and phase<0.7:
 			attached = true
+			returning = false
 	if not attached:
 		return false
 	r.jump = 0
 	b.velocity = Vector2.ZERO
 	b.position = head+Vector2(0,55)
 	r.scroll = lerpf(r.scroll,b.position.x-r.get_viewport_rect().size.x*0.39,1-exp(-10*dt))
-	if phase>=3.8 and phase<5:
-		b.position = Vector2(END,247)
+	if (not returning and phase>=3.8 and phase<5) or (returning and (phase>=7.8 or phase<0.7)):
+		b.position = Vector2(START-2 if returning else END+2,247)
 		attached = false
-		travelled = true
+		travelled = not returning
 	return true
 
 func push(b:CharacterBody2D,dt:float):
@@ -91,7 +99,7 @@ func contact(r)->bool:
 	r.jump = 0
 	r.grace = 0
 	r.bot.velocity = Vector2.ZERO
-	r.bot.position = Vector2(r.checkpoint,247+r.deck(r.checkpoint))
+	r.recover()
 	return true
 
 func zone(x:float)->String:
@@ -163,6 +171,8 @@ func paint(r):
 		r.glow(x,y+30,54,AQUA)
 		for k in 3:
 			r.draw_arc(head+Vector2(0,12),17+k*6,0.65,2.49,18,Color(AQUA),1.5)
+		if travelled and not attached:
+			signboard(r,END+55,130,"← ОБРАТНО",AQUA,100)
 		if not travelled and not attached:
 			signboard(r,START-83,134,"ВСТАНЬ ПОД МАГНИТ",AMBER,162)
 			r.lamp(START-19,259,38,AMBER)

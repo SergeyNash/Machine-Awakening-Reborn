@@ -27,20 +27,14 @@ func capture():
 	room.lift_y = 54
 	room.raised = true
 	room.music.arrange(5,3.0)
-	for item in [[7850,1.3,"-fan"],[8420,1.1,"-steam"],[9145,2.25,"-magnet"],[9470,0.8,"-rotor"],[9820,1.66,"-bridge"],[10300,1.4,"-arc"],[10870,2.0,"-shot"],[11335,2.32,"-lasers"]]:
-		room.music.change(7,20)
-		room.music.sample_clock(item[1]*room.music.STEP,0)
-		room.works.sync(room)
-		room.scroll = item[0]-180
-		room.bot.position = Vector2(item[0],247)
-		if item[2]=="-magnet":
-			room.bot.position = room.works.head+Vector2(0,55)
-			room.works.attached = true
-		else:
-			room.works.attached = false
-		room.works.travelled = item[0]>9300
-		for mark in room.marks:
-			if mark<item[0]:
-				room.checkpoint = mark
-		await shot(room,item[2])
+	for item in [[5780,39,-208,"-fork"],[6120,-117,-350,"-upper"],[1690,135,-112,"-lift"]]:
+		room.scroll = item[0]-170
+		room.bot.position = Vector2(item[0],item[1])
+		room.camera_y = item[2]
+		room.terrain.update(room,room.bot.position,room.get_viewport_rect().size)
+		room.checkpoint = 5780
+		if item[3]=="-lift":
+			room.lift_y = 150
+			room.descending = true
+		await shot(room,item[3])
 	quit()

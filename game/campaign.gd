@@ -36,7 +36,7 @@ func _ready():
 			raised = checkpoint>=1800
 			lift_y = 54 if raised else 262
 			camera_y = deck(checkpoint)
-			bot.position = Vector2(checkpoint,247+camera_y)
+			recover()
 			scroll = clampf(checkpoint-get_viewport_rect().size.x*0.39,0,maxf(0,1900+extra-get_viewport_rect().size.x))
 			active = saved_mask
 			draft = active
@@ -149,7 +149,7 @@ func select_action(key):
 	match key:
 		"try":
 			practice = true
-			cleared = 16
+			cleared = 12
 			saved_mask = 7
 			duo = 20
 			saved_time = 0
@@ -272,7 +272,7 @@ func _draw():
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("try",x+308,y+(219 if cleared else 167),260,"Проба 0.9")
+			action("try",x+308,y+(219 if cleared else 167),260,"Проба 0.10")
 			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
 			if cleared:
 				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")

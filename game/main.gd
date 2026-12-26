@@ -17,7 +17,7 @@ func valid_score(mask:int)->bool:
 
 func score_stage()->int:
 	if not active: return 0
-	if not raised: return 1
+	if not raised and checkpoint<1800: return 1
 	if checkpoint<2720: return 2
 	if not duo: return 3
 	return 5 if checkpoint>=5330 else 4
@@ -168,56 +168,87 @@ var ride := 0.0
 var raised := false
 var lift_y := 262.0
 
+const PLAN = preload("res://workshop.gd")
+var terrain := preload("res://terrain.gd").new()
+var solid := {}
+var heights := {}
+var anchor_y := {}
+var descending := false
+var lead := 0.39
+
 func deck(x:float)->float:
-	if not section:
-		return 0
-	if x>=8030 and x<8270 or x>=8580 and x<8790:
-		return -104
-	if x>=1600 and x<1800:
-		return lift_y-262
-	if x>=1800 and x<3300 or x>=5250 and x<6750:
-		return -208
-	for start in [3300,6750]:
-		if x>=start and x<start+450:
-			return -156+52*floorf((x-start)/150)
-	if x>=4860 and x<5250:
-		return -52-52*floorf((x-4860)/130)
+	if not section: return 0
+	if x>=1600 and x<1800: return lift_y-262
+	for span in heights.get(floori(x/512),[]):
+		if x>=span.position.x and x<span.end.x:
+			return span.position.y-262
 	return 0
 
+func add_span(r:Rect2):
+	for k in range(floori(r.position.x/512),ceili(r.end.x/512)):
+		if not heights.has(k): heights[k] = []
+		heights[k].append(r)
+
 func layout():
-	if not section:
-		return
-	extra = 10300
-	GATES = []
-	LEDGES = []
-	marks = [593,1032,1420,1890,2320,2720,3120,3840,4480,4700,5330,5780,6180,6580,7280,7720,8150,8370,8690,8880,9420,9810,10190,10500,10730,11200,11540,11730]
-	var start := 0
-	for pair in [[686,3],[1140,7],[1800,-1],[2040,6],[2440,2],[2840,4],[3300,-1],[3450,-1],[3600,-1],[3750,-1],[4860,-1],[4990,-1],[5120,-1],[5250,-1],[5500,6],[5900,3],[6300,7],[6750,-1],[6900,-1],[7050,-1],[7200,-1],[7440,2],[8030,-1],[8270,-1],[8580,-1],[8790,-1],[9000,-1],[9300,-1],[9900,-1],[10132,-1],[12200,-1]]:
-		if start not in [9000,9900]:
-			LEDGES.append(Rect2(start,262+deck(start),pair[0]-start,110))
-		start = pair[0]
-		if pair[1]>=0:
-			GATES.append(Vector2(start,pair[1]))
-			start += SPAN
-	LEDGES.append_array([Rect2(1600,54,200,16),Rect2(11780,211,122,16),Rect2(11930,161,96,16),Rect2(12040,216,150,16)])
+	if section:
+		extra = PLAN.WIDTH-1900
+		LEDGES = PLAN.DECKS.duplicate()
+		LEDGES.append_array(PLAN.EXTRA)
+		LEDGES.append_array(PLAN.UPPER)
+		for r in PLAN.DECKS:
+			add_span(r)
+			if int(r.position.x) in PLAN.SOLID_X: solid[r] = true
+		for gap in PLAN.GAPS: add_span(gap)
+		GATES = []
+		for gate in PLAN.GATES:
+			GATES.append(Vector2(gate.x,gate.z))
+			add_span(Rect2(gate.x,gate.y,SPAN,0))
+		marks = []
+		for point in PLAN.BEACONS:
+			marks.append(int(point.x))
+			anchor_y[int(point.x)] = point.y-15
+	for rect in LEDGES: terrain.index_rect(rect)
+
+func spawn_point()->Vector2:
+	return Vector2(checkpoint,anchor_y.get(int(checkpoint),247))
+
+func recover():
+	bot.position = spawn_point()
+	bot.velocity = Vector2.ZERO
+	if section:
+		raised = checkpoint>=1800
+		lift_y = 54 if raised else 262
+		works.travelled = checkpoint>=9300
+		works.attached = false
+		ride = 0
+		descending = false
+	terrain.update(self,bot.position,get_viewport_rect().size)
 
 func follow_height(dt):
-	var target := clampf(bot.position.y-247,-208,0) if ride>0 else deck(bot.position.x)
-	camera_y = lerpf(camera_y,target,1-exp(-9*dt))
+	var y := bot.position.y
+	var target := y-247 if bot.is_on_floor() or ride>0 else clampf(camera_y,y-258,y-133)
+	if cooldown>0: target = y-247
+	camera_y = lerpf(camera_y,target,1-exp(-10*dt))
+	if absf(bot.velocity.x)>50:
+		lead = lerpf(lead,0.61 if bot.velocity.x<0 else 0.39,1-exp(-4*dt))
 
 func shaft_ride(dt)->bool:
-	if not section or raised:
-		return false
-	if ride==0 and (bot.position.x<1690 or not bot.is_on_floor()):
-		bot.position.x = minf(bot.position.x,1740)
-		return false
+	if not section: return false
+	if ride==0:
+		if raised:
+			if bot.position.x>1690 or bot.velocity.x>=0 or not bot.is_on_floor(): return false
+			descending = true
+		elif bot.position.x<1690 or not bot.is_on_floor() or bot.velocity.x<=0:
+			bot.position.x = minf(bot.position.x,1740)
+			return false
 	ride = minf(1,ride+dt/2.2)
-	lift_y = 262-208*smoothstep(0,1,ride)
+	lift_y = 54+208*smoothstep(0,1,ride) if descending else 262-208*smoothstep(0,1,ride)
 	bot.position = Vector2(1690,lift_y-15)
 	bot.velocity = Vector2.ZERO
 	jump = 0
 	if ride>=1:
-		raised = true
+		raised = not descending
+		descending = false
 		ride = 0
 	return true
 
@@ -233,7 +264,7 @@ func shaft_art():
 		chrome(x,y-42,10,42)
 		glow(x,y-44,24,MINT)
 	plate(Rect2(1630,y-102,120,28),INK,MINT)
-	centered(1630,y-83,120,"ЯРУС  02" if raised else "ЛИФТ   ↑",14,MINT)
+	centered(1630,y-83,120,"ЛИФТ   ↓" if descending else ("ЯРУС  02" if raised else "ЛИФТ   ↑"),14,MINT)
 
 func _ready():
 	layout()
@@ -256,11 +287,7 @@ func _ready():
 			image.set_pixel(x,y,Color(1,1,1,a*a*0.68))
 	light = ImageTexture.create_from_image(image)
 	add_child(music)
-	for rect in LEDGES:
-		var floor_body := StaticBody2D.new()
-		add_child(floor_body)
-		floor_body.position = rect.get_center()
-		shape(floor_body,rect.size,not (section and (rect.position.x>=4860 and rect.position.x<=5250 or int(rect.position.x) in [8030,8580])))
+	terrain.update(self,Vector2(94,247),get_viewport_rect().size)
 	for gate in GATES:
 		var bridge := StaticBody2D.new()
 		add_child(bridge)
@@ -435,6 +462,7 @@ func _physics_process(dt):
 	music.tick()
 	music.arrange(score_stage(),dt)
 	elapsed += dt
+	terrain.update(self,bot.position,get_viewport_rect().size)
 	update_bridges()
 	land = maxf(0,land-dt)
 	braking = maxf(0,braking-dt)
@@ -497,12 +525,11 @@ func _physics_process(dt):
 		held.clear()
 		jump = 0
 		grace = 0
-		bot.position = Vector2(checkpoint,247+deck(checkpoint))
-		bot.velocity = Vector2.ZERO
+		recover()
 		return
 	if bot.is_on_floor() and passed:
 		for mark in marks:
-			if bot.position.x>=mark-16 and absf(bot.position.y-247-deck(mark))<3:
+			if bot.position.x>=mark-16 and absf(bot.position.y-anchor_y.get(mark,247))<3:
 				checkpoint = maxf(checkpoint,mark)
 	resist(old_x,last)
 	if bot.is_on_floor() and absf(bot.velocity.x)>3:
@@ -516,7 +543,7 @@ func _physics_process(dt):
 		bot.position.x = maxf(1609 if raised else RIGHT+9,bot.position.x)
 	bot.position.x = clampf(bot.position.x,12,1880+extra)
 	var w := get_viewport_rect().size.x
-	scroll = lerpf(scroll,clampf(bot.position.x-w*0.39,0,maxf(0,1900+extra-w)),1-exp(-8*dt))
+	scroll = lerpf(scroll,clampf(bot.position.x-w*lead,0,maxf(0,1900+extra-w)),1-exp(-8*dt))
 	won = passed and bot.position.x > 1780+extra and bot.position.y < 205 and bot.is_on_floor()
 
 	if won:
@@ -564,7 +591,7 @@ func _draw():
 		draw_set_transform(Vector2(extra-roundf(scroll),y0))
 		exit_art()
 		draw_set_transform(Vector2(-roundf(scroll),y0))
-	for r in LEDGES:
+	for r in terrain.live:
 		if section and r.position.x==1600:
 			continue
 		if not onscreen(r.position.x-46,r.end.x+46):
@@ -593,6 +620,12 @@ func _draw():
 		milestone(marks[i],i+1)
 	if section and not panel:
 		draw_set_transform(Vector2(-roundf(scroll),y0))
+	if section and not panel and onscreen(5660,6296):
+		plate(Rect2(5702,-89,173,29),INK,MINT)
+		centered(5702,-69,173,"↑  ОБХОД    →  ПЛАТФОРМА",11,ICE)
+		for slab in PLAN.UPPER:
+			var a:Vector2 = slab.position+Vector2(18,-17+sin(elapsed*3)*2)
+			draw_polyline(PackedVector2Array([a+Vector2(-6,4),a+Vector2(0,-2),a+Vector2(6,4)]),Color(MINT),2)
 	if section and not panel and onscreen(4750,5400):
 		for step in 4:
 			var a := Vector2(4878+step*130,182-52*step+sin(elapsed*4)*3)
@@ -628,6 +661,7 @@ func gate_phase(gate:Vector2) -> float:
 
 func update_bridges():
 	for i in GATES.size():
+		if absf(GATES[i].x-bot.position.x)>1000: continue
 		if shuttle(GATES[i]):
 			var body: StaticBody2D = bridges[i]
 			var x := carriage(GATES[i])
@@ -767,7 +801,7 @@ func shadows():
 		draw_texture_rect(light,Rect2(x-9,248,34,32+19*d),false,ink)
 		draw_rect(Rect2(x,262,13,2),ink)
 	var floor_y := 262.0+deck(bot.position.x)
-	for r in LEDGES:
+	for r in terrain.live:
 		if bot.position.x>=r.position.x and bot.position.x<=r.end.x and bot.position.y+13<=r.position.y:
 			floor_y = minf(floor_y,r.position.y)
 	var height := maxf(0,floor_y-bot.position.y-15)
@@ -781,12 +815,12 @@ func skyline(s,y0):
 	draw_set_transform(Vector2(-offset,y0))
 	for i in range(ceili((s.x+offset)/w)):
 		draw_texture_rect(hall,Rect2(i*w+(w if i%2 else 0),-26,-w if i%2 else w,412),false)
-	box(0,-26,s.x+offset,420,Color("04112749").lerp(Color("37185466"),-camera_y/208))
+	box(0,-26,s.x+offset,420,Color("04112749").lerp(Color("37185466"),clampf(-camera_y/208,0,1)))
 	if fx:
 		for i in 3:
 			shaft(185+i*370,0,64+sin(elapsed*0.36)*9,265,50,Color("3efff908"))
 	var drift := roundf(scroll*0.59)
-	for j in 13:
+	for j in range(maxi(0,floori((drift-214)/690)),ceili((drift+s.x+132)/690)):
 		var hub := Vector2(82+690*j-drift,151+y0)
 		if hub.x>s.x+132 or hub.x< -132:
 			continue
@@ -1270,7 +1304,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.9.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.10.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1324,6 +1358,7 @@ func zone() -> String:
 		return "ПРЕСС"
 	if section:
 		var x := bot.position.x
+		if x>=5750 and x<6296 and bot.position.y<10: return "ОБХОД"
 		if x>=7700: return works.zone(x)
 		if x>=1450 and x<1820: return "ЛИФТ"
 		if x>=2310 and x<2672 or x>=5770 and x<6132: return "ПЕРЕЕЗД"
@@ -1406,8 +1441,8 @@ func result_hud(s:Vector2):
 	plate(Rect2(x+84,y+190,220,43),GOLD,"ffe195")
 	centered(x+84,y+217,220,"Меню" if record_path=="user://practice90.cfg" else "Карта башни",15,INK)
 
-const BELTS = [Vector3(1460,1590,82),Vector3(4500,4660,-85)]
-const RAMS = [4020,4260]
+const BELTS = PLAN.BELTS
+const RAMS = PLAN.RAMS
 var duo := 0
 
 func second()->bool:
@@ -1420,7 +1455,7 @@ func duo_changed():
 	pass
 
 func shuttle(g:Vector2)->bool:
-	return g.x==2440 or g.x==5900
+	return int(g.x) in PLAN.SHUTTLES
 
 func carriage(g:Vector2)->float:
 	return g.x+116-64*cos(gate_phase(g)*TAU/8)
@@ -1437,6 +1472,7 @@ func carriage_art(g:Vector2):
 		lamp(x+dx,285,12,MINT)
 	alloy(x-52,262,104,16)
 	lamp(x-52,262,104,MINT)
+	if g.x==5900: return
 	plate(Rect2(x-54,165,108,25),INK,MINT)
 	centered(x-54,182,108,"ПЛАТФОРМА",11,ICE)
 
@@ -1462,8 +1498,7 @@ func duplex_collision(old_x:float)->bool:
 		else:
 			deaths += 1
 			failure(false)
-			bot.position = Vector2(checkpoint,247+deck(checkpoint))
-			bot.velocity = Vector2.ZERO
+			recover()
 			held.clear()
 			jump = 0
 			return true

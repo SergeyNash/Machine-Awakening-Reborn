@@ -331,7 +331,7 @@ func machine_at(n):
 		draw_arc(p,76,-PI/2,-PI/2+TAU*(0.01+0.98*minf(1,reboot/2)),72,Color(MINT),4)
 	alloy(x-40,y-28,80,28)
 	lamp(x-34,y-23,68,c)
-	sign_at(x,y-150 if radius==46 else y-198,n[3],c,160)
+	sign_at(x,y-150 if radius==46 else y-162,n[3],c,160)
 
 func trap_art(p):
 	var x:int = p[1]
@@ -354,20 +354,20 @@ func trap_art(p):
 		alloy(x-24,y-174,48,20)
 		lamp(x-16,y-157,32,c)
 		if hot or t>=7:
-			box(x-8,y-153,16,146,c+"33")
-			box(x-2,y-153,4,146,c)
-			if hot: box(x-1,y-153,2,146,"fffcd8")
+			box(x-8,y-143,16,136,c+"33")
+			box(x-2,y-143,4,136,c)
+			if hot: box(x-1,y-143,2,136,"fffcd8")
 	else:
 		for i in 8:
 			var h := fposmod(elapsed*2+i*0.13,1)
 			var a := Vector2(x+sin(i*5+h)*15,y-8-h*(84 if hot else 18))
 			draw_circle(a,4+h*7,Color(c,0.68*(1-h)))
 	glow(x,y-14,58,c+"91")
-	plate(Rect2(x-62,y-206,124,39),INK,c)
-	centered(x-60,y-191,120,"ЛАЗЕР" if p[2]==0 else "ПАР",11,c)
+	plate(Rect2(x-62,y-181,124,39),INK,c)
+	centered(x-60,y-166,120,"ЛАЗЕР" if p[2]==0 else "ПАР",11,c)
 	for j in 8:
-		box(x-54+j*14,y-186,11,8,RED if (j+p[3])%8<3 else "296475")
-		if floori(beat)==j: box(x-54+j*14,y-175,11,3,"ffffff")
+		box(x-54+j*14,y-161,11,8,RED if (j+p[3])%8<3 else "296475")
+		if floori(beat)==j: box(x-54+j*14,y-150,11,3,"ffffff")
 
 func landscape(s):
 	skyline(s,(s.y-360)/2)
@@ -464,8 +464,11 @@ func diagram(s):
 		plate(Rect2(a-Vector2(16,12),Vector2(32,24)),INK,c,4)
 		centered(a.x-16,a.y+5,32,{1:"А",2:"Б",4:"С",8:"Р",16:"I",32:"II"}[n[2]],14,c)
 	var me := map_pos(bot.position.x,row)
-	draw_circle(me,10,Color("ffffff"),false,2)
-	draw_circle(me,5,Color("ffffff"))
+	if node_here():
+		me.y -= 21
+		draw_line(me+Vector2(0,6),me+Vector2(0,10),Color.WHITE,2)
+	draw_circle(me,7,Color("ffffff"),false,2)
+	draw_circle(me,3,Color("ffffff"))
 	centered(30,272,540,"●  Вы      А, Б  Контуры      С  Связь      Р  Реактор      ▌  Заслон",12,ICE)
 	plate(Rect2(51,281,145,42),INK,"63869d")
 	centered(51,307,145,"В меню",15,ICE)
@@ -519,7 +522,8 @@ func _draw():
 		var on := floori(beat)==i
 		plate(Rect2(x,10,20,22),GOLD if on else INK,COLORS[row],4)
 		centered(x,26,20,str(i+1),12,INK if on else ICE)
-	centered(cx-175,52,350,message if duration>0 else objective(),14,GOLD if duration>0 else ICE)
+	plate(Rect2(cx-151,35,302,22),"040f24ec","30435b",4)
+	centered(cx-150,51,300,message if duration>0 else objective(),13,GOLD if duration>0 else ICE)
 	centered(s.x-inset-160,29,106,NAMES_R[row],11,COLORS[row])
 	if ride_to<0 and (link()>=0 or node_here()):
 		var p:Vector2 = controls()[2]-Vector2(101,0)

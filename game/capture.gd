@@ -22,24 +22,17 @@ func capture():
 	room.active = 7
 	room.passed = true
 	room.music.change(7)
-	room.duo = 20
+	room.duo = 224
 	room.raised = true
-	for item in [[9480,0.84,"-pendulum"],[10850,1.9,"-arrow"],[5055,1.0,"-lift"]]:
-		room.bot.position = Vector2(item[0],247)
-		room.scroll = item[0]-200
+	room.music.sample_clock(6.08*room.music.STEP,0)
+	room.works.sync(room)
+	for item in [[4145,247,"-press"],[12170,247,"-route"],[6975,39,"-down"]]:
+		room.bot.position = Vector2(item[0],item[1])
+		room.scroll = item[0]-310
+		room.camera_y = item[1]-247
 		room.terrain.update(room,room.bot.position,room.get_viewport_rect().size)
-		room.music.sample_clock(item[1]*room.music.STEP,0)
-		room.works.sync(room)
-		if item[2]=="-lift":
-			room.freight.index = 1
-			room.freight.floor_y = 262
+		if item[2]=="-down":
+			room.freight.index = 2
+			room.freight.floor_y = 54
 		await shot(room,item[2])
-	var sh = room.tower
-	sh.arrive(room,1,120,false)
-	room.scroll = sh.X-20
-	room.camera_y = sh.height(1)-261
-	sh.notes = [2,0,1]
-	sh.editing = true
-	sh.draft = 1
-	await shot(room,"-puzzle")
 	quit()

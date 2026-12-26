@@ -306,7 +306,7 @@ func _draw():
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("try",x+308,y+(219 if cleared else 167),260,"Шахта 0.11.1")
+			action("try",x+308,y+(219 if cleared else 167),260,"Шахта 0.11.2")
 			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
 			if cleared:
 				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")

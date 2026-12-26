@@ -95,8 +95,6 @@ func run():
 				if phase<3.1 or phase>3.9:
 					r.held.clear()
 		if r.freight.index>0 and r.freight.beat<2.3: r.jump=0.13
-		if x>11750 and r.bot.is_on_floor():
-			r.jump = 0.13
 		var beat = fposmod(r.music.cursor+r.music.phase,8)
 		for window in [[9480,0.3,1.3],[9840,1.65,2.4],[10520,2.6,3.4],[10815,3.7,4.4],[11360,2.5,3.3],[11610,4.5,5.3]]:
 			if x>=window[0] and x<window[0]+25 and (beat<window[1] or beat>window[2]):

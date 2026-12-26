@@ -35,7 +35,7 @@ func update(r,dt:float)->bool:
 	var x:int = STOPS[index]
 	b.velocity = Vector2.ZERO
 	if not moving:
-		if r.held.values().has(0 if direction>0 else 1):
+		if r.horizontal_input()==-direction:
 			b.position.x = x-8*direction
 			reset()
 			return false
@@ -82,5 +82,5 @@ func paint(r):
 			r.box(x-65,141,130,4,"fff5bd")
 			r.glow(x,143,78,"ff352980")
 		if index==i and not moving:
-			var msg := "Прыжок  •  Старт" if safe else "Жди зелёного"
+			var msg := ("↓  Спуск" if y==54 else "↑  Подъём") if safe else "Жди зелёного"
 			r.works.signboard(r,x,y-83,msg,"49ffd4" if safe else "ffb944",180)

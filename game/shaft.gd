@@ -1,7 +1,7 @@
 extends RefCounted
 
 const X = 12200
-const BASE = 216
+const BASE = 262
 const RISE = 340
 const TOP = 2
 const GOAL = 1080
@@ -201,9 +201,9 @@ func tick(r,dt:float):
 		if t>=1:
 			arrive(r,target,ride_x)
 	else:
-		var dir := int(r.held.values().has(1))-int(r.held.values().has(0))
+		var dir := int(r.horizontal_input())
 		if dir: r.face = dir
-		b.velocity.x = move_toward(b.velocity.x,dir*215,1800*dt)
+		r.steer(dir,dt)
 		r.grace = 0.09 if b.is_on_floor() else r.grace-dt
 		b.velocity.y += 970*dt
 		if r.jump>0 and r.grace>0:
@@ -213,14 +213,11 @@ func tick(r,dt:float):
 			r.sound.play()
 		r.jump -= dt
 		b.move_and_slide()
-		b.position.x = clampf(b.position.x,X+15,X+(GOAL if level==TOP else 812 if level in [1,2] else 586))
+		b.position.x = clampf(b.position.x,X if level==0 else X+15,X+(GOAL if level==TOP else 812 if level in [1,2] else 586))
 		r.run_pixels += absf(b.velocity.x)*dt
-		if level==0 and b.position.x<=X+16 and dir<0 and b.is_on_floor():
+		if level==0 and b.position.x<=X and b.velocity.x<0:
 			level = -1
-			b.position = Vector2(X-80,201)
-			b.velocity = Vector2(-100,0)
-			r.scroll = maxf(0,X-s.x)
-			r.camera_y = 0
+			b.position.x = X-0.1
 			r.save_landing()
 			return
 		if level==1 and b.position.x>X+598 and b.position.y<=height(2)-14 and b.is_on_floor():
@@ -244,6 +241,10 @@ func tick(r,dt:float):
 			r.held.clear()
 			arrive(r,level,side(level-1),false)
 	var focus := clampf(b.position.x-X,310,860) if level in [1,2] else 300.0
+	if level==0 and target<0:
+		r.follow_height(dt)
+		r.scroll = lerpf(r.scroll,b.position.x-s.x*r.lead,1-exp(-8*dt))
+		return
 	r.scroll = lerpf(r.scroll,X+focus-s.x/2,1-exp(-8*dt))
 	var y := height(level)-261 if target<0 else b.position.y-246
 	if level in [1,2] and b.position.x>X+585 and target<0:
@@ -269,11 +270,11 @@ func cabin(r,x,y,up,live):
 		r.draw_line(Vector2(x-60+j*13,y+15),Vector2(x-53+j*13,y+4),Color(c),5)
 	r.glow(x,y-44,67,"18ebfa36")
 
-func paint(r,s:Vector2,y0:float):
+func structure(r,s:Vector2,y0:float):
 	var ox:float = X-roundf(r.scroll)
 	var oy:float = y0-roundf(r.camera_y)
 	r.draw_set_transform(Vector2.ZERO)
-	r.box(0,0,s.x,s.y,"00122666")
+
 	r.draw_set_transform(Vector2(ox,oy))
 	var top := -oy-100
 	for x in [46,187,413,554]:
@@ -316,6 +317,11 @@ func paint(r,s:Vector2,y0:float):
 			r.box(a.x,a.y,slab.size.x,2,"ff7044" if falling.has(slab) else "5dc5e9")
 	if level==TOP:
 		finale(r,height(TOP))
+
+func paint(r,s:Vector2,y0:float):
+	var ox:float = X-roundf(r.scroll)
+	var oy:float = y0-roundf(r.camera_y)
+	structure(r,s,y0)
 	r.draw_set_transform(r.bot.position.round()+Vector2(ox-X,oy),0,Vector2(r.face,1))
 	r.avatar()
 	r.draw_set_transform(Vector2.ZERO)
@@ -332,22 +338,25 @@ func paint(r,s:Vector2,y0:float):
 		console(r,s)
 	else:
 		r.hud(s,y0)
-		var d := near(r)
-		if d:
-			var p := control(r)
-			r.draw_circle(p,35,Color(INK))
-			r.draw_arc(p,33,0,TAU,48,Color(GREEN),2,true)
-			r.centered(p.x-34,p.y+5,68,"Пульт" if d>0 and needs_key() else "Вверх" if d>0 else "Вниз",13,GREEN)
-		var msg := ""
-		if flash>0: msg = "Тайный ход  •  найден" if secret and level==2 and not r.deaths else "Снова на площадке"
-		elif target>=0: msg = "Грузовой лифт    %02d   →   %02d" % [level,target]
-		elif level==TOP: msg = "Перепрыгни импульсы и дойди до ворот"
-		elif level==0 and r.bot.position.x<X+68: msg = "←  Назад в Ремцех"
-		elif d>0: msg = "Настрой пульт" if needs_key() else "Нажми «Вверх»"
-		else: msg = "Перепрыгни на правую площадку  →" if level%2==0 else "←  Перепрыгни на левую площадку"
-		if not r.music.diagnostics:
-			r.plate(Rect2(s.x/2-168,47,336,27),"031928ec","36758c")
-			r.centered(s.x/2-168,65,336,msg,13,ICE)
+		prompt(r,s)
+
+func prompt(r,s:Vector2):
+	var d := near(r)
+	if d:
+		var p := control(r)
+		r.draw_circle(p,35,Color(INK))
+		r.draw_arc(p,33,0,TAU,48,Color(GREEN),2,true)
+		r.centered(p.x-34,p.y+5,68,"Пульт" if d>0 and needs_key() else "Вверх" if d>0 else "Вниз",13,GREEN)
+	var msg := ""
+	if flash>0: msg = "Тайный ход  •  найден" if secret and level==2 and not r.deaths else "Снова на площадке"
+	elif target>=0: msg = "Грузовой лифт    %02d   →   %02d" % [level,target]
+	elif level==TOP: msg = "Перепрыгни импульсы и дойди до ворот"
+	elif level==0 and not d and r.bot.position.x>X+345: msg = "Подойди к пульту  →" if needs_key() else "К лифту  →"
+	elif d>0: msg = "Настрой пульт" if needs_key() else "Нажми «Вверх»"
+	else: msg = "Перепрыгни на правую площадку  →" if level%2==0 else "←  Перепрыгни на левую площадку"
+	if not r.music.diagnostics:
+		r.plate(Rect2(s.x/2-168,47,336,27),"031928ec","36758c")
+		r.centered(s.x/2-168,65,336,msg,13,ICE)
 
 func console(r,s:Vector2):
 	var x := s.x/2

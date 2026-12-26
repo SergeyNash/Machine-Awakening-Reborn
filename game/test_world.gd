@@ -59,6 +59,46 @@ func run():
 	if r.terrain.live.is_empty():
 		quit(35)
 		return
+	if r.press_mask(1,224)!=131:
+		quit(36)
+		return
+	r.checkpoint = 11730
+	r.recover()
+	r.held.clear()
+	var keys = r.controls()
+	r.touch(3,keys[1],true)
+	for i in 12: await physics_frame
+	r.touch(4,keys[2],true)
+	for i in 6: await physics_frame
+	r.touch(5,keys[0],true)
+	await physics_frame
+	if r.bot.is_on_floor() or r.bot.velocity.x>=0 or r.bot.velocity.y>=0:
+		quit(37)
+		return
+	r.touch(5,keys[0],false)
+	await physics_frame
+	var drag := InputEventScreenDrag.new()
+	drag.index = 3
+	drag.position = keys[0]
+	r._input(drag)
+	await physics_frame
+	if r.bot.velocity.x>=0 or r.face!=-1:
+		quit(38)
+		return
+	r.held.clear()
+	r.bot.position = Vector2(12170,247)
+	r.bot.velocity = Vector2.ZERO
+	r.held[3]=1
+	for i in 20: await physics_frame
+	if r.tower.level!=0 or r.bot.position.x>12255 or r.bot.velocity.x<=0:
+		quit(39)
+		return
+	r.held[3]=0
+	for i in 36: await physics_frame
+	if r.tower.level!=-1 or r.bot.position.x>=12200:
+		quit(40)
+		return
+	print("Press wrap, touch reversal, drag and bidirectional crossing OK")
 	print("World OK")
 	r.queue_free()
 	for tick in 15:

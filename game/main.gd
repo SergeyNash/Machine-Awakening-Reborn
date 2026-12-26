@@ -270,7 +270,7 @@ func shaft_art():
 		chrome(x,y-42,10,42)
 		glow(x,y-44,24,MINT)
 	plate(Rect2(1630,y-102,120,28),INK,MINT)
-	centered(1630,y-83,120,"ЛИФТ   ↓" if descending else ("ЯРУС  02" if raised else "ЛИФТ   ↑"),14,MINT)
+	centered(1630,y-83,120,"ЛИФТ   ↓" if descending or raised else "ЛИФТ   ↑",14,MINT)
 
 func _ready():
 	layout()
@@ -419,7 +419,27 @@ func touch(id, pos, down):
 					jump = 0.13
 			return
 
+func horizontal_input()->int:
+	# Newest direction wins while both thumbs are down.
+	var result := 0
+	for button in held.values():
+		if button==0 or button==1:
+			result = 1 if button==1 else -1
+	return result
+
+func steer(direction:int,dt:float):
+	var turn := not bot.is_on_floor() and direction*bot.velocity.x<0
+	if turn: bot.velocity.x = 0
+	bot.velocity.x = move_toward(bot.velocity.x,direction*215,(3600 if not bot.is_on_floor() and direction else 1800)*dt)
+
 func _input(e):
+	if e is InputEventScreenDrag:
+		if held.get(e.index,-1) in [0,1] and not stopped and not panel:
+			for i in 2:
+				if Rect2(controls()[i]-Vector2(40,42),Vector2(80,84)).has_point(e.position) and held[e.index]!=i:
+					held.erase(e.index)
+					held[e.index] = i
+		return
 	if e is InputEventScreenTouch:
 		touch(e.index,e.position,e.pressed and not e.canceled)
 	elif e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT:
@@ -497,7 +517,7 @@ func _physics_process(dt):
 			scroll = lerpf(scroll,clampf(bot.position.x-get_viewport_rect().size.x*0.39,0,maxf(0,1900+extra-get_viewport_rect().size.x)),1-exp(-14*dt))
 		return
 	var old_x := bot.position.x
-	var direction := int(held.values().has(1))-int(held.values().has(0))
+	var direction := horizontal_input()
 	if bot.is_on_floor() and absf(bot.velocity.x)>170 and direction!=signf(bot.velocity.x) and braking<=0:
 		braking = 0.14
 		puff(-signi(roundi(bot.velocity.x)),0.65)
@@ -505,7 +525,7 @@ func _physics_process(dt):
 		if absf(bot.velocity.x)<2:
 			takeoff = 0.09
 		face = direction
-	bot.velocity.x = move_toward(bot.velocity.x,direction*215,1800*dt)
+	steer(direction,dt)
 	grace = 0.09 if bot.is_on_floor() else grace-dt
 	bot.velocity.y += 970*dt
 	if jump > 0 and grace > 0:
@@ -554,19 +574,19 @@ func _physics_process(dt):
 		idle_time = 0
 	if passed:
 		bot.position.x = maxf(1609 if raised else RIGHT+9,bot.position.x)
-	bot.position.x = clampf(bot.position.x,12,1880+extra)
+	bot.position.x = clampf(bot.position.x,12,tower.X+16 if section else 1880)
 	var w := get_viewport_rect().size.x
-	scroll = lerpf(scroll,clampf(bot.position.x-w*lead,0,maxf(0,1900+extra-w)),1-exp(-8*dt))
-	won = passed and bot.position.x > 1780+extra and bot.position.y < 205 and bot.is_on_floor()
+	scroll = lerpf(scroll,clampf(bot.position.x-w*lead,0,maxf(0,1900+extra-w+(w if section else 0.0))),1-exp(-8*dt))
+	if section and passed and bot.position.x>=tower.X:
+		tower.code = 5 if active&1 else 10
+		tower.level = 0
+		save_landing()
+	elif not section and passed and bot.position.x>1780 and bot.position.y<205 and bot.is_on_floor():
+		won = true
+		finish()
 
-	if won:
-		if section:
-			won = false
-			held.clear()
-			tower.code = 5 if active&1 else 10
-			tower.arrive(self,0,86)
-		else:
-			finish()
+func save_landing():
+	pass
 
 func box(x,y,w,h,color):
 	draw_rect(Rect2(x,y,w,h),Color(color))
@@ -579,11 +599,11 @@ func _draw():
 	var y0 := roundf((s.y-360)/2)
 	box(0,0,s.x,s.y,"041323")
 	skyline(s,y0)
-	if tower.level>=0:
+	if tower.level>0 or tower.target>=0 or tower.editing:
 		tower.paint(self,s,y0)
 		return
 	y0 -= roundf(camera_y)
-	var focus := 3075 if second() else 308
+	var focus := 3105 if second() else 308
 	draw_set_transform(Vector2(s.x*0.5-focus,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
 	view_start = (focus-s.x/2)/0.75 if panel else scroll
 	view_end = view_start+s.x/(0.75 if panel else 1.0)
@@ -609,12 +629,12 @@ func _draw():
 	if passed:
 		for i in range(600,1800+extra,120):
 			box(i,52+deck(i),52,5,"74ffe3")
-	if onscreen(1460+extra,1890+extra) and not panel:
+	if not section and onscreen(1460+extra,1890+extra) and not panel:
 		draw_set_transform(Vector2(extra-roundf(scroll),y0))
 		exit_art()
 		draw_set_transform(Vector2(-roundf(scroll),y0))
 	for r in terrain.live:
-		if section and r.position.x==1600:
+		if section and (r.position.x==1600 or r.position.x>=tower.X):
 			continue
 		if not onscreen(r.position.x-46,r.end.x+46):
 			continue
@@ -649,10 +669,9 @@ func _draw():
 		for slab in PLAN.UPPER:
 			var a:Vector2 = slab.position+Vector2(18,-17+sin(elapsed*3)*2)
 			draw_polyline(PackedVector2Array([a+Vector2(-6,4),a+Vector2(0,-2),a+Vector2(6,4)]),Color(MINT),2)
-	if section and not panel and onscreen(4750,5400):
-		for step in 4:
-			var a := Vector2(4878+step*130,182-52*step+sin(elapsed*4)*3)
-			draw_polyline(PackedVector2Array([a+Vector2(-7,4),a+Vector2(0,-3),a+Vector2(7,4)]),Color(MINT),3)
+	if section and not panel and view_end>tower.X:
+		tower.structure(self,s,y0+roundf(camera_y))
+		draw_set_transform(Vector2(-roundf(scroll),y0))
 	if cooldown<0.24:
 		shadows()
 	particles()
@@ -666,6 +685,7 @@ func _draw():
 	draw_set_transform(Vector2.ZERO)
 	if not won and not stopped:
 		hud(s,y0)
+		if tower.level==0: tower.prompt(self,s)
 	if stopped and not won:
 		selection(s)
 	elif won:
@@ -772,7 +792,7 @@ func shaft(x,y,dx,length,span,tint):
 		draw_colored_polygon(PackedVector2Array([left,right,right+Vector2(dx+35,length),left+Vector2(dx,length)]),tint)
 
 func gantry():
-	for x in ([0,566,947,1390,1755] if not section else [0,566,1390+extra,1755+extra]):
+	for x in ([0,566,947,1390,1755] if not section else [0,566,1390+extra]):
 		if not onscreen(x-5,x+96):
 			continue
 		var y := 262 if x!=1755+extra else 216
@@ -1200,6 +1220,9 @@ func hud(s,y0):
 			marker(x+10.5,2)
 			box(x,34,21,2,"51472a")
 			box(x,34,21*music.phase,2,GOLD)
+	if second() and not music.diagnostics and not panel and duo:
+		plate(Rect2(cx-123,101,246,24),"031827ef","54849a")
+		centered(cx-123,117,246,"Пресс 02 повторяет 01 через 2 доли",12,ICE)
 	var pause_pos:Vector2 = controls()[3]
 	plate(Rect2(pause_pos-Vector2(16,16),Vector2(32,32)),"032132ee",ICE,5)
 	for dx in [-5,2]:
@@ -1296,10 +1319,11 @@ func pads(y0):
 			draw_circle(p,37,Color(fill))
 			draw_arc(p,37,0,TAU,48,Color(MINT if pressed else ICE),1.6,true)
 			draw_arc(p,33,PI*1.1,PI*1.9,24,Color("53bac4"),1,true)
-		var v:Vector2 = [Vector2.LEFT,Vector2.RIGHT,Vector2.UP][i]
+		var down := i==2 and ((freight.index>=0 and freight.origin(freight.index,freight.direction)==54) or descending or (tower.target>=0 and tower.target<tower.level))
+		var v:Vector2 = [Vector2.LEFT,Vector2.RIGHT,Vector2.DOWN if down else Vector2.UP][i]
 		draw_polyline(PackedVector2Array([p-v*6+v.orthogonal()*11,p+v*6,p-v*6-v.orthogonal()*11]),Color("deffff"),3,true)
 		if i==2:
-			draw_line(p+Vector2(-11,13),p+Vector2(11,13),Color(ICE),2)
+			draw_line(p+Vector2(-11,-13*v.y),p+Vector2(11,-13*v.y),Color(ICE),2)
 	if near_console():
 		var p:Vector2 = keys[2]-Vector2(101,0)
 		glow(p.x,p.y,49,"16ffcf51")
@@ -1327,7 +1351,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.11.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.11.2   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1500,11 +1524,14 @@ func carriage_art(g:Vector2):
 	plate(Rect2(x-54,165,108,25),INK,MINT)
 	centered(x-54,182,108,"ПЛАТФОРМА",11,ICE)
 
+func press_mask(i:int,pattern:int)->int:
+	return pattern if i==0 else ((pattern<<2)|(pattern>>6)) & 255
+
 func depth(i:int)->float:
-	var pattern := draft if preview and second() else duo
+	var pattern := press_mask(i,draft if preview and second() else duo)
 	if not pattern or music.cursor<0:
 		return 1
-	var k := posmod(music.cursor-i*2,8)
+	var k := posmod(music.cursor,8)
 	if pattern & (1<<k):
 		return 1-smoothstep(0.13,0.78,music.phase)
 	if pattern & (1<<((k+1)%8)):
@@ -1559,8 +1586,16 @@ func line_art():
 		for j in 9:
 			draw_line(Vector2(x-56+j*13,y-3),Vector2(x-49+j*13,y-14),Color(tint),6)
 		lamp(x-59,y-2,118,tint)
-		plate(Rect2(x-22,48,44,24),INK,tint)
-		centered(x-22,65,44,"0"+str(i+1),13,tint)
+		plate(Rect2(x-69,46,138,46),INK,tint)
+		centered(x-68,61,136,"01  •  ПУЛЬТ" if i==0 else "02  •  +2 ДОЛИ",12,tint)
+		var pattern := press_mask(i,draft if panel else duo)
+		for j in 8:
+			var left := x-63+j*16
+			var strike := bool(pattern & (1<<j))
+			box(left,66,14,17,GOLD if strike else "14364b")
+			centered(left,79,14,str(j+1),11,INK if strike else ICE)
+			if music.cursor>=0 and music.cursor%8==j:
+				box(left,85,14,4,"ffffff")
 
 func mix_key(i:int)->Rect2:
 	var s := get_viewport_rect().size

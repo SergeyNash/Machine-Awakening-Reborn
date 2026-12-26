@@ -17,6 +17,7 @@ func valid_score(mask:int)->bool:
 
 func score_stage()->int:
 	if not active: return 0
+	if tower.level>=0: return 3+count_bits(tower.unlocked) if not tower.secret else 5
 	if not raised and checkpoint<1800: return 1
 	if checkpoint<2720: return 2
 	if not duo: return 3
@@ -161,6 +162,7 @@ var light: Texture2D
 
 var section := 0
 var extra := 0
+var freight := preload("res://freight.gd").new()
 var tower := preload("res://shaft.gd").new()
 var works := preload("res://works.gd").new()
 var marks := [593,1032,1420]
@@ -180,6 +182,8 @@ var lead := 0.39
 func deck(x:float)->float:
 	if not section: return 0
 	if x>=1600 and x<1800: return lift_y-262
+	for x0 in freight.STOPS:
+		if absf(x-x0)<=23: return 0
 	for span in heights.get(floori(x/512),[]):
 		if x>=span.position.x and x<span.end.x:
 			return span.position.y-262
@@ -214,6 +218,7 @@ func spawn_point()->Vector2:
 	return Vector2(checkpoint,anchor_y.get(int(checkpoint),247))
 
 func recover():
+	freight.reset()
 	bot.position = spawn_point()
 	bot.velocity = Vector2.ZERO
 	if section:
@@ -227,7 +232,7 @@ func recover():
 
 func follow_height(dt):
 	var y := bot.position.y
-	var target := y-247 if bot.is_on_floor() or ride>0 else clampf(camera_y,y-258,y-133)
+	var target := y-247 if bot.is_on_floor() or ride>0 or freight.index>=0 else clampf(camera_y,y-258,y-133)
 	if cooldown>0: target = y-247
 	camera_y = lerpf(camera_y,target,1-exp(-10*dt))
 	if absf(bot.velocity.x)>50:
@@ -481,6 +486,7 @@ func _physics_process(dt):
 	if section:
 		works.sync(self)
 		follow_height(dt)
+		if cooldown<=0 and freight.update(self,dt): return
 		if cooldown<=0 and works.carry(self,dt):
 			return
 		if cooldown<=0 and shaft_ride(dt):
@@ -557,6 +563,7 @@ func _physics_process(dt):
 		if section:
 			won = false
 			held.clear()
+			tower.code = 5 if active&1 else 10
 			tower.arrive(self,0,86)
 		else:
 			finish()
@@ -627,6 +634,7 @@ func _draw():
 			lamp(i,y+10,18,"ff9028" if i%3==0 else "27e1ff")
 	if section:
 		line_art()
+		if not panel: freight.paint(self)
 		if not panel and onscreen(7700,11760):
 			works.paint(self)
 	for i in marks.size():
@@ -1319,7 +1327,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.11.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.11.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)

@@ -58,7 +58,7 @@ func save_landing():
 	save_progress()
 
 func percent():
-	return 100 if cleared>marks.size() else floori(100.0*(cleared+landing+1)/(marks.size()+8))
+	return 100 if cleared>marks.size() else floori(100.0*(cleared+landing+1)/(marks.size()+4))
 
 func read_progress():
 	var cfg := ConfigFile.new()
@@ -71,7 +71,7 @@ func read_progress():
 			if str(version)=="1" and n<=3:
 				cleared = [0,3,8,11][n]
 				return
-			if str(version) in ["2","3","4"] and n<=(17 if str(version)=="2" else marks.size()+1):
+			if str(version) in ["2","3","4","5"] and n<=(17 if str(version)=="2" else marks.size()+1):
 				var mask = cfg.get_value("tower","pattern",7)
 				if typeof(mask)==TYPE_INT and valid_score(mask):
 					var pair = cfg.get_value("tower","pair",0)
@@ -82,10 +82,14 @@ func read_progress():
 					if str(version)=="3" and n==marks.size()+1:
 						cleared = marks.size()
 						landing = 0
-					if str(version)=="4" and n==marks.size():
+					if str(version) in ["4","5"] and n==marks.size():
 						landing = clampi(str(cfg.get_value("tower","landing",-1)).to_int(),-1,6)
 						tower.code = 5 if mask&1 else 10
-						tower.unlocked = str(cfg.get_value("tower","locks",0)).to_int() & 20
+						tower.unlocked = str(cfg.get_value("tower","locks",0)).to_int() & 3
+						if str(version)=="4":
+							landing = [-1,0,0,0,1,1,1,2][landing+1]
+							tower.unlocked = 1 if landing>=1 else 0
+						landing = mini(landing,2)
 						tower.secret = str(cfg.get_value("tower","hidden",false))=="true"
 					saved_time = clampf(str(cfg.get_value("tower","time",0)).to_float(),0,1e7)
 					saved_deaths = maxi(0,str(cfg.get_value("tower","deaths",0)).to_int())
@@ -99,7 +103,7 @@ func duo_changed():
 func save_progress():
 	if practice: return
 	var cfg := ConfigFile.new()
-	cfg.set_value("tower","version",4)
+	cfg.set_value("tower","version",5)
 	cfg.set_value("tower","landing",landing)
 	cfg.set_value("tower","locks",tower.unlocked)
 	cfg.set_value("tower","hidden",tower.secret)
@@ -302,7 +306,7 @@ func _draw():
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("try",x+308,y+(219 if cleared else 167),260,"Шахта 0.11")
+			action("try",x+308,y+(219 if cleared else 167),260,"Шахта 0.11.1")
 			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
 			if cleared:
 				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")

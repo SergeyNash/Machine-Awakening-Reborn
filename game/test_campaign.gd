@@ -55,16 +55,16 @@ func run():
 			var px = r.bot.position.x-sh.X
 			r.held.clear()
 			if sh.editing:
-				for j in 4:
-					if sh.expected() & (1<<j):
-						r.touch(7,sh.cell(r.get_viewport_rect().size,j).get_center(),true)
+				if sh.demo==0 and not sh.success:
+					var j = sh.notes[sh.draft]
+					r.touch(7,sh.cell(r.get_viewport_rect().size,j).get_center(),true)
 			elif sh.target==-1 and sh.ending==0:
 				if sh.near(r)==1:
 					r.touch(7,sh.control(r),true)
 				else:
 					var direction = 1 if sh.level%2==0 else -1
 					r.held[1] = 1 if direction==1 else 0
-					if r.bot.is_on_floor() and ((direction==1 and px>208 and px<255) or (direction==-1 and px<390 and px>345) or (sh.level==6 and ((px>590 and px<629) or (px>790 and px<829)))):
+					if r.bot.is_on_floor() and ((direction==1 and px>208 and px<255) or (direction==-1 and px<390 and px>345) or (sh.level==2 and ((px>590 and px<629) or (px>790 and px<829)))):
 						r.jump=0.13
 			await physics_frame
 			if t%120==0: print("Shaft ",sh.level," ",px," ",r.bot.position.y," ",sh.target)
@@ -94,7 +94,8 @@ func run():
 				var phase = r.gate_phase(gate)
 				if phase<3.1 or phase>3.9:
 					r.held.clear()
-		if (x>4810 and x<5250 or x>11750) and r.bot.is_on_floor():
+		if r.freight.index>0 and r.freight.beat<2.3: r.jump=0.13
+		if x>11750 and r.bot.is_on_floor():
 			r.jump = 0.13
 		var beat = fposmod(r.music.cursor+r.music.phase,8)
 		for window in [[9480,0.3,1.3],[9840,1.65,2.4],[10520,2.6,3.4],[10815,3.7,4.4],[11360,2.5,3.3],[11610,4.5,5.3]]:

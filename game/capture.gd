@@ -24,20 +24,23 @@ func capture():
 	room.music.change(7)
 	room.music.sample_clock(1.63,0)
 	room.duo = 20
-	room.duo = 20
 	room.raised = true
-	room.tower.code = 5
-	var sh = room.tower
-	for item in [[1,375,"-shaft"],[2,480,"-puzzle"],[3,480,"-lift"],[6,760,"-final"],[6,1080,"-reactor"]]:
-		sh.arrive(room,item[0],item[1],false)
-		sh.editing = item[2]=="-puzzle"
-		room.scroll = sh.X+clampf(item[1],300,860)-320
-		room.camera_y = sh.height(item[0])-261
+	for item in [[9480,0.84,"-pendulum"],[10850,1.9,"-arrow"],[5055,1.0,"-lift"]]:
+		room.bot.position = Vector2(item[0],247)
+		room.scroll = item[0]-200
+		room.terrain.update(room,room.bot.position,room.get_viewport_rect().size)
+		room.music.sample_clock(item[1]*room.music.STEP,0)
+		room.works.sync(room)
 		if item[2]=="-lift":
-			sh.target = 4
-			sh.ride_x = 120
-			room.bot.position = Vector2(sh.X+120,sh.height(3)-180)
-			room.camera_y -= 165
-		if item[2]=="-reactor": sh.ending = 3.3
+			room.freight.index = 1
+			room.freight.floor_y = 262
 		await shot(room,item[2])
+	var sh = room.tower
+	sh.arrive(room,1,120,false)
+	room.scroll = sh.X-20
+	room.camera_y = sh.height(1)-261
+	sh.notes = [2,0,1]
+	sh.editing = true
+	sh.draft = 1
+	await shot(room,"-puzzle")
 	quit()

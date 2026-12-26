@@ -110,7 +110,7 @@ func zone(x:float)->String:
 	if x<10200: return "МОСТ"
 	if x<10470: return "РЕВЕРС"
 	if x<10700: return "РАЗРЯД"
-	if x<11180: return "СНАРЯД"
+	if x<11180: return "СТРЕЛА"
 	if x<11720: return "ЛАЗЕРЫ"
 	return "ВЫХОД"
 
@@ -119,7 +119,7 @@ func advice(x:float)->String:
 	if x<9780: return "Проходи, когда лопасть уходит вверх"
 	if x<10200: return "Дождись полного выдвижения моста"
 	if x<10700: return "Дождись, пока погаснет дуга"
-	if x<11180: return "Перепрыгни снаряд или пережди залп"
+	if x<11180: return "Перепрыгни стрелу или пережди залп"
 	return "Проходи между ударами пульта"
 
 func signboard(r,x,y,title,c,w=144):
@@ -184,16 +184,30 @@ func paint(r):
 		for j in 32:
 			var v := Vector2.DOWN.rotated(j*TAU/32)
 			r.draw_line(HUB+v*92,HUB+v*98,Color(AMBER if j%4==0 else "5490a8"),3)
-		r.draw_line(HUB,arm,Color("021221"),28)
-		r.draw_line(HUB,arm,Color("406084"),19)
-		r.draw_line(HUB,arm,Color(AMBER),4)
-		r.draw_circle(HUB,23,Color("061627"))
-		r.draw_circle(HUB,14,Color("83aabb"))
-		r.draw_circle(HUB,7,Color("10233f"))
-		r.draw_circle(arm,17,Color("471822"))
-		r.draw_circle(arm,12,Color(RED))
-		r.glow(arm.x,arm.y,46,RED)
-		r.draw_circle(arm,5,Color("fff1bf"))
+		var axis := (arm-HUB).normalized()
+		var normal := axis.orthogonal()
+		for j in 9:
+			var a := axis.rotated(-0.09*j)
+			r.draw_line(HUB+a*93,HUB+a.rotated(-0.09)*93,Color(1,0.28,0.08,0.6-j*0.06),4)
+		r.draw_line(HUB,arm,Color("031321"),26)
+		for d in [-1,1]:
+			var v:Vector2 = normal*d
+			r.draw_line(HUB+v*8,arm+v*7,Color("52718d"),6)
+			r.draw_line(HUB+v*10,arm+v*9,Color("add3df"),2)
+		for j in 6:
+			var at := HUB+axis*(24+j*10)
+			r.draw_line(at-normal*5,at+normal*5+axis*4,Color(AMBER if j%2==0 else "945a36"),4)
+		for part in [[26,"031220"],[22,"779db4"],[18,"16283f"],[11,"070d21"],[7,AQUA],[4,"eaffff"]]:
+			r.draw_circle(HUB,part[0],Color(part[1]))
+		for j in 8:
+			var pin := HUB+axis.rotated(j*TAU/8)*15
+			r.draw_circle(pin,2,Color("b1d6db"))
+		r.glow(arm.x,arm.y,50,"ff3b2577")
+		for j in 10:
+			var v := axis.rotated(j*TAU/10+phase*PI)
+			r.draw_colored_polygon(PackedVector2Array([arm+v.rotated(-0.23)*13,arm+v*19,arm+v.rotated(0.31)*14]),Color("ff9460"))
+		for part in [[15,"351423"],[13,RED],[10,"8b2422"],[7,"ffaf38"],[4,"fff5c3"]]:
+			r.draw_circle(arm,part[0],Color(part[1]))
 	if r.onscreen(9880,10150):
 		r.box(9900,262,232,140,"021022")
 		for i in range(0,int(length),29):
@@ -229,16 +243,29 @@ func paint(r):
 			r.glow(10600,170,96,"3b97ff83")
 		signboard(r,10600,59,"РАЗРЯД" if phase<3 else "ИСКРЫ" if phase>=7 else "СВОБОДНО",c,116)
 	if r.onscreen(10780,11170):
-		r.chrome(GUN-9,0,18,179)
-		r.alloy(GUN-29,163,58,43)
-		r.lamp(GUN-18,192,36,AMBER if phase>7 else RED)
-		for j in 11:
-			r.box(10860+j*21,242,9,1,"df713f")
+		var charging := phase>=7
+		var recoil := 7*maxf(0,1-phase*3)
+		r.chrome(GUN-8,0,16,209)
+		r.alloy(GUN-23,191,46,26)
+		r.alloy(GUN-3+recoil,212,37,48)
+		r.chrome(GUN-8+recoil,227,29,30)
+		r.box(GUN-9+recoil,235,22,14,"041123")
+		for j in 3:
+			r.lamp(GUN+14,217+j*7,14,AMBER if phase>=7+j*0.3 else "487a91")
+		for j in 18:
+			r.box(10860+j*13,242,7,2 if charging else 1,AMBER if charging else "ce77567a")
+		if charging: r.glow(GUN-8,242,44,"ff7a3388")
 		if phase<4:
-			r.glow(round_x,242,48,RED)
-			r.box(round_x,238,34,8,"ff693899")
-			r.draw_circle(Vector2(round_x,242),11,Color(RED))
-			r.draw_circle(Vector2(round_x,242),6,Color("fff8ce"))
+			var p := Vector2(round_x,242)
+			r.glow(round_x,242,34,"ff53269d")
+			for j in 3:
+				r.draw_line(p+Vector2(12,j*4-4),p+Vector2(29+j%2*14,j*4-4),Color("ff722c96"),2)
+			r.box(round_x-6,239,21,6,"320d1b")
+			r.box(round_x-6,241,21,2,"fff2aa")
+			for d in [-1,1]:
+				r.draw_colored_polygon(PackedVector2Array([p+Vector2(5,0),p+Vector2(12,7*d),p+Vector2(18,7*d),p+Vector2(13,0)]),Color("ff682e"))
+				r.draw_colored_polygon(PackedVector2Array([p+Vector2(-16,0),p+Vector2(1,10*d),p+Vector2(-3,0)]),Color("ffecab" if d<0 else "ff6832"))
+				r.draw_line(p+Vector2(-15,0),p+Vector2(1,10*d),Color("ff522a"),1.5)
 		signboard(r,10944,136,"ПРЫГАЙ   ↑" if phase<4 else "ЗАЛП   ←" if phase>7 else "СВОБОДНО",AMBER if phase<4 or phase>7 else AQUA)
 	for i in 2:
 		var x:int = BEAMS[i]

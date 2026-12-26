@@ -3,7 +3,7 @@ extends RefCounted
 const X = 12200
 const BASE = 216
 const RISE = 340
-const TOP = 6
+const TOP = 2
 const GOAL = 1080
 const GREEN = "46ffde"
 const GOLD = "ffbf4a"
@@ -18,7 +18,11 @@ var unlocked := 0
 var draft := 0
 var secret := false
 var editing := false
-var last_signal := -1
+var demo := 0.0
+var cue := -1
+var notes := []
+var falling := {}
+var success := false
 var tip := ""
 var flash := 0.0
 var ending := 0.0
@@ -36,12 +40,18 @@ func setup(room):
 		floors.append(Rect2(X,height(i),255,24))
 		floors.append(Rect2(X+345,height(i),810 if i==TOP else 255,24))
 	for j in 6:
-		pads.append(Rect2(X+(610 if j%2==0 else 718),height(3)-50*(j+1),95,13))
-	pads.append(Rect2(X+598,height(4),123,14))
+		pads.append(Rect2(X+(610 if j%2==0 else 718),height(1)-50*(j+1),95,13))
+	pads.append(Rect2(X+598,height(2),123,14))
 	for rect in floors+pads:
 		room.terrain.index_rect(rect)
 
 func arrive(r,i:int,px:float,save:=true):
+	for slab in falling:
+		if r.terrain.live.has(slab):
+			var body = r.terrain.live[slab]
+			body.position = slab.get_center()
+			body.collision_layer = 1
+	falling.clear()
 	level = i
 	target = -1
 	r.bot.position = Vector2(X+px,height(level)-15)
@@ -53,11 +63,16 @@ func arrive(r,i:int,px:float,save:=true):
 		r.save_landing()
 
 func needs_key()->bool:
-	return level in [2,4] and not (unlocked & (1<<level))
+	return level in [0,1] and not (unlocked & (1<<level))
 
-func expected()->int:
-	if level==2: return code
-	return ((code<<1)&15)|(code>>3)
+func replay():
+	demo = 0.01
+	cue = -1
+	draft = 0
+
+func ping(r,i):
+	r.sound.pitch_scale = 0.9+0.28*i
+	r.sound.play()
 
 func near(r)->int:
 	if target>=0 or not r.bot.is_on_floor() or absf(r.bot.position.y+15-height(level))>3: return 0
@@ -72,7 +87,10 @@ func activate(r):
 	if d>0 and needs_key():
 		if not code: code = 5 if r.active&1 else 10
 		editing = true
-		draft = 0
+		notes = [0,2] if code==5 else [1,3]
+		if level==1: notes = [notes[1],notes[0],(notes[0]+1)%4]
+		success = false
+		replay()
 		tip = ""
 		r.held.clear()
 		r.bot.velocity = Vector2.ZERO
@@ -86,21 +104,23 @@ func activate(r):
 	r.held.clear()
 
 func choose(r,i:int):
+	if success: return
 	if i<0:
 		editing = false
 		r.sound.pitch_scale = 1.0
 		return
-	draft ^= 1<<i
-	if r.count_bits(draft)<2: return
-	if draft!=expected():
-		tip = "Попробуй ещё раз"
-		draft = 0
+	if demo>0 or success: return
+	if i!=notes[draft]:
+		tip = "Ошибка • послушай ещё раз"
+		replay()
 		return
-	r.sound.pitch_scale = 1.0
-	unlocked |= 1<<level
-	editing = false
-	r.save_landing()
-	activate(r)
+	ping(r,i)
+	draft += 1
+	if draft==notes.size():
+		success = true
+		flash = 0.65
+		unlocked |= 1<<level
+		r.save_landing()
 
 func control(r)->Vector2:
 	return r.controls()[2]-Vector2(101,0)
@@ -116,7 +136,8 @@ func tap(r,p:Vector2)->bool:
 			if cell(s,i).has_point(p):
 				choose(r,i)
 				return true
-		if Rect2(s.x/2-90,s.y/2+74,180,44).has_point(p):
+		if not success and Rect2(s.x/2-186,s.y/2+74,178,44).has_point(p): replay()
+		if Rect2(s.x/2+8,s.y/2+74,178,44).has_point(p):
 			choose(r,-1)
 		return true
 	if near(r)!=0 and p.distance_to(control(r))<44:
@@ -144,12 +165,30 @@ func tick(r,dt:float):
 	var s:Vector2 = r.get_viewport_rect().size
 	flash = maxf(0,flash-dt)
 	if editing:
-		if last_signal!=r.music.cursor:
-			last_signal = r.music.cursor
-			if last_signal>=0 and last_signal%2==0 and code & (1<<((last_signal%8)/2)):
-				r.sound.pitch_scale = 1.3+0.12*(last_signal%8)
-				r.sound.play()
+		if success and flash<=0:
+			editing = false
+			success = false
+			r.sound.pitch_scale = 1.0
+			activate(r)
+		elif demo>0:
+			demo += dt
+			var n := floori((demo-0.4)/(2*r.music.STEP))
+			if n>=notes.size():
+				demo = 0
+				tip = ""
+			elif n>=0 and n!=cue:
+				cue = n
+				ping(r,notes[n])
 		return
+	if level==1 and target<0:
+		for slab in pads.slice(0,6):
+			if not r.terrain.live.has(slab): continue
+			var body = r.terrain.live[slab]
+			if b.is_on_floor() and slab.grow(2).has_point(b.position+Vector2(0,15)):
+				if not falling.has(slab): falling[slab] = 0.0
+			if falling.has(slab):
+				falling[slab] += dt
+				if falling[slab]>0.75: body.collision_layer = 0
 	if ending>0:
 		ending += dt
 		if ending>=4.5:
@@ -174,7 +213,7 @@ func tick(r,dt:float):
 			r.sound.play()
 		r.jump -= dt
 		b.move_and_slide()
-		b.position.x = clampf(b.position.x,X+15,X+(GOAL if level==TOP else 812 if level in [3,4] else 586))
+		b.position.x = clampf(b.position.x,X+15,X+(GOAL if level==TOP else 812 if level in [1,2] else 586))
 		r.run_pixels += absf(b.velocity.x)*dt
 		if level==0 and b.position.x<=X+16 and dir<0 and b.is_on_floor():
 			level = -1
@@ -184,10 +223,10 @@ func tick(r,dt:float):
 			r.camera_y = 0
 			r.save_landing()
 			return
-		if level==3 and b.position.x>X+598 and b.position.y<=height(4)-14 and b.is_on_floor():
+		if level==1 and b.position.x>X+598 and b.position.y<=height(2)-14 and b.is_on_floor():
 			secret = true
 			flash = 1.6
-			arrive(r,4,557)
+			arrive(r,2,557)
 		var lost := b.position.y>height(level)+82
 		var shock := false
 		if level==TOP:
@@ -204,10 +243,10 @@ func tick(r,dt:float):
 			flash = 0.85
 			r.held.clear()
 			arrive(r,level,side(level-1),false)
-	var focus := clampf(b.position.x-X,310,860) if level in [3,4,TOP] else 300.0
+	var focus := clampf(b.position.x-X,310,860) if level in [1,2] else 300.0
 	r.scroll = lerpf(r.scroll,X+focus-s.x/2,1-exp(-8*dt))
 	var y := height(level)-261 if target<0 else b.position.y-246
-	if level in [3,4] and b.position.x>X+585 and target<0:
+	if level in [1,2] and b.position.x>X+585 and target<0:
 		y = minf(y,b.position.y-200)
 	r.camera_y = lerpf(r.camera_y,y,1-exp(-10*dt))
 
@@ -245,12 +284,12 @@ func paint(r,s:Vector2,y0:float):
 	for x in [120,480]:
 		r.box(x-6,top,4,s.y+220,"020f20")
 		r.box(x+3,top,4,s.y+220,"32627a")
-	for i in 7:
+	for i in range(TOP+1):
 		var y := height(i)
 		if y+oy< -60 or y+oy>s.y+240: continue
 		r.plate(Rect2(237,y-191,126,56),"031727de","35778a",8)
 		r.centered(237,y-172,126,"Я Р У С",11,ICE)
-		r.centered(237,y-143,126,"%02d  /  06" % i,24,GREEN if i<=level else ICE)
+		r.centered(237,y-143,126,"%02d  /  02" % i,24,GREEN if i<=level else ICE)
 		for edge in [0,345]:
 			var width := 810 if i==TOP and edge==345 else 255
 			for dx in range(0,width-14,32):
@@ -264,16 +303,17 @@ func paint(r,s:Vector2,y0:float):
 			r.beam(edge,y+46,width,9,"2d5372")
 		if i<TOP and not (target>=0 and mini(level,target)==i):
 			var dock := i+1 if level>i else i
-			if dock==i: cabin(r,side(i),y,true,not (i in [2,4] and not (unlocked & (1<<i))))
+			if dock==i: cabin(r,side(i),y,true,not (i in [0,1] and not (unlocked & (1<<i))))
 		if i>0 and level>=i and not (target>=0 and maxi(level,target)==i):
 			cabin(r,side(i-1),y,false,false)
 	if target>=0:
 		cabin(r,ride_x,r.bot.position.y+15,target>level,true)
-	if level in [3,4]:
+	if level in [1,2]:
 		for slab in pads:
+			if falling.has(slab) and falling[slab]>0.75: continue
 			var a:Vector2 = slab.position-Vector2(X,0)
 			r.alloy(a.x,a.y,slab.size.x,13)
-			r.box(a.x,a.y,slab.size.x,2,"5dc5e9")
+			r.box(a.x,a.y,slab.size.x,2,"ff7044" if falling.has(slab) else "5dc5e9")
 	if level==TOP:
 		finale(r,height(TOP))
 	r.draw_set_transform(r.bot.position.round()+Vector2(ox-X,oy),0,Vector2(r.face,1))
@@ -299,9 +339,9 @@ func paint(r,s:Vector2,y0:float):
 			r.draw_arc(p,33,0,TAU,48,Color(GREEN),2,true)
 			r.centered(p.x-34,p.y+5,68,"Пульт" if d>0 and needs_key() else "Вверх" if d>0 else "Вниз",13,GREEN)
 		var msg := ""
-		if flash>0: msg = "Тайный ход  •  найден" if secret and level==4 and not r.deaths else "Снова на площадке"
+		if flash>0: msg = "Тайный ход  •  найден" if secret and level==2 and not r.deaths else "Снова на площадке"
 		elif target>=0: msg = "Грузовой лифт    %02d   →   %02d" % [level,target]
-		elif level==6: msg = "Перепрыгни импульсы и дойди до ворот"
+		elif level==TOP: msg = "Перепрыгни импульсы и дойди до ворот"
 		elif level==0 and r.bot.position.x<X+68: msg = "←  Назад в Ремцех"
 		elif d>0: msg = "Настрой пульт" if needs_key() else "Нажми «Вверх»"
 		else: msg = "Перепрыгни на правую площадку  →" if level%2==0 else "←  Перепрыгни на левую площадку"
@@ -314,19 +354,26 @@ func console(r,s:Vector2):
 	var y := s.y/2
 	r.box(0,0,s.x,s.y,"000c1dcc")
 	r.plate(Rect2(x-218,y-134,436,264),"041a2cf9",GREEN,14)
-	r.centered(x-210,y-106,420,"СИНХРОНИЗАЦИЯ   /   %02d" % level,15,GREEN)
-	r.centered(x-212,y-77,424,"Повтори два сигнала" if level==2 else "Сдвинь оба сигнала на одну долю вправо",16,ICE)
+	var title := "Готово • лифт запущен" if success else "Слушай и смотри" if demo>0 else "Твоя очередь"
+	r.centered(x-210,y-101,420,title,21,GREEN)
+	r.centered(x-212,y-73,424,"Повтори порядок касаний" if demo<=0 else "Запомни, какие кнопки загорятся",15,ICE)
+	for j in notes.size():
+		var px := x+(j-(notes.size()-1)*0.5)*56
+		var done := j<draft
+		var show := done or (demo>0 and j==cue)
+		r.plate(Rect2(px-20,y-60,40,32),GREEN if done else GOLD if show else "12384e","49889a")
+		r.centered(px-20,y-38,40,str(notes[j]+1) if show else "·",18,INK if show else ICE)
 	for i in 4:
 		var rect := cell(s,i)
-		var on := bool(draft & (1<<i))
-		r.plate(Rect2(rect.position.x+9,y-56,62,20),GOLD if code & (1<<i) else "102d42","376075",3)
-		r.plate(rect,GREEN if on else "092941",GREEN if on else ICE)
-		r.centered(rect.position.x,y+24,80,str(i+1),22,INK if on else ICE)
-		if r.music.cursor%8/2==i:
-			r.box(rect.position.x+5,y-23,70,3,GREEN)
-	r.centered(x-200,y+65,400,tip if tip else ("После четвёртой идёт первая" if level==4 else "Запомни рисунок для четвёртого яруса"),12,GOLD)
-	r.plate(Rect2(x-90,y+74,180,44),INK,"4f899d")
-	r.centered(x-90,y+101,180,"Закрыть",14,ICE)
+		var on:bool = demo>0 and cue>=0 and notes[cue]==i
+		var good := notes.slice(0,draft).has(i)
+		r.plate(rect,GOLD if on else GREEN if good else "092941",ICE)
+		r.centered(rect.position.x,y+24,80,str(i+1),22,INK if on or good else ICE)
+	r.centered(x-200,y+65,400,tip,13,GOLD)
+	for i in 2:
+		var left := x-186+i*194
+		r.plate(Rect2(left,y+74,178,44),INK,"4f899d")
+		r.centered(left,y+101,178,"Ещё раз" if i==0 else "Закрыть",15,ICE)
 
 func finale(r,y):
 	for i in 2:

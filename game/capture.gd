@@ -19,20 +19,21 @@ func capture():
 	for i in 8:
 		await process_frame
 	await shot(room,"")
-	room.active = 7
-	room.passed = true
-	room.music.change(7)
-	room.duo = 224
-	room.raised = true
-	room.music.sample_clock(6.08*room.music.STEP,0)
-	room.works.sync(room)
-	for item in [[4145,247,"-press"],[12170,247,"-route"],[6975,39,"-down"]]:
-		room.bot.position = Vector2(item[0],item[1])
-		room.scroll = item[0]-310
-		room.camera_y = item[1]-247
-		room.terrain.update(room,room.bot.position,room.get_viewport_rect().size)
-		if item[2]=="-down":
-			room.freight.index = 2
-			room.freight.floor_y = 54
-		await shot(room,item[2])
+	room.queue_free()
+	await process_frame
+	var r = load("res://reactor.tscn").instantiate()
+	r.store_path = "user://capture-reactor.cfg"
+	root.add_child(r)
+	r.set_physics_process(false)
+	r.music.freeze_audio()
+	r.beat = 1.4
+	for item in [[410,2,"-core"],[1310,1,"-laser"],[1450,3,"-pumps"],[2400,0,"-station"],[2400,2,"-map"],[800,4,"-rhythm"]]:
+		r.home = Vector2i(item[0],item[1])
+		r.restore()
+		r.view = r.focus()
+		r.scroll = r.view.x
+		r.map_open = item[2]=="-map"
+		if r.map_open: r.flags = 1
+		if item[2]=="-rhythm": r.task = 2
+		await shot(r,item[2])
 	quit()

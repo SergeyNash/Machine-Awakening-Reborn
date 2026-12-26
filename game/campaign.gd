@@ -1,6 +1,7 @@
 extends "res://main.gd"
 
 const WORLDS = ["Ремцех","Реактор","Литейная","Разгон","Приливы","Призма","Всплеск","Ядро"]
+var reactor_status := 0
 var practice := false
 var screen := "home"
 var cleared := 0
@@ -29,6 +30,9 @@ func _ready():
 		music.diagnostics = str(cfg.get_value("display","beats",false))=="true"
 	if screen=="home":
 		read_progress()
+		var saved := ConfigFile.new()
+		if saved.load("user://reactor12.cfg")==OK:
+			reactor_status = int(saved.get_value("r","flags",0))
 	else:
 		if cleared>0 and cleared<=marks.size():
 			checkpoint = marks[cleared-1]
@@ -177,6 +181,8 @@ func select_action(key):
 		music.freeze_audio()
 		listening_saved = false
 	match key:
+		"reactor","reactor_tile":
+			get_tree().change_scene_to_file("res://reactor.tscn")
 		"try":
 			practice = true
 			cleared = marks.size()
@@ -306,13 +312,13 @@ func _draw():
 			if cleared:
 				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
 			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("try",x+308,y+(219 if cleared else 167),260,"Шахта 0.11.2")
+			action("reactor",x+308,y+(219 if cleared else 167),260,"02  Реактор  •  заново" if reactor_status&8 else "02  Реактор  •  далее" if FileAccess.file_exists("user://reactor12.cfg") else "02  Реактор  ›",true)
 			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
 			if cleared:
 				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")
 		"confirm":
 			centered(x,y+116,600,"Начать заново?",24,ICE)
-			centered(x,y+155,600,"Маршрут сбросится. Рекорд и настройки останутся.",15,"ffffff")
+			centered(x,y+155,600,"Сбросится только маршрут Ремцеха.",15,"ffffff")
 			action("home",x+70,y+211,220,"Отмена")
 			action("reset",x+310,y+211,220,"Начать заново",true)
 		"intro":
@@ -323,10 +329,10 @@ func _draw():
 			action("tower",x+180,y+252,240,"К башне   ›",true)
 		"tower":
 			centered(x,y+78,255,"БАШНЯ",28,ICE)
-			centered(x,y+109,255,"М И Р    0 1   /   0 8",12,GOLD)
+			centered(x,y+109,255,"М И Р Ы    0 2   /   0 8",12,GOLD)
 			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
-			centered(x,y+173,255,"Ворота Реактора • скоро" if percent()==100 else "Остальные миры в разработке",12,ICE)
-			action("play",x+23,y+211,210,"Вернуться" if suspended else "В Ремцех",true)
+			centered(x,y+173,255,"Реактор запущен" if reactor_status&8 else "Открыт мир 02 • Реактор",12,ICE)
+			action("reactor" if not suspended and percent()==100 else "play",x+23,y+211,210,"Вернуться" if suspended else "В Реактор" if percent()==100 else "В Ремцех",true)
 			if practice:
 				action("leave",x+23,y+267,210,"Завершить пробу")
 			elif not suspended:
@@ -335,8 +341,10 @@ func _draw():
 				var top := y+284-i*37
 				var left := x+266+i*7
 				var w := 300-i*14
-				plate(Rect2(left,top,w,33),"095660" if i==0 else "071e32","46ffe1" if i==0 else "39607a",6)
-				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i==0 else "91aabd")
+				plate(Rect2(left,top,w,33),"095660" if i<2 else "071e32","46ffe1" if i<2 else "39607a",6)
+				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i<2 else "91aabd")
+				if i==1 and not suspended:
+					actions["reactor_tile"] = Rect2(left,top,w,33)
 				if i==0:
 					actions["floor"] = Rect2(left,top,w,33)
 	if notice!="":

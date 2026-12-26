@@ -1,0 +1,102 @@
+extends SceneTree
+var r
+var frame := 0
+func _initialize():
+	run.call_deferred()
+
+func step():
+	frame += 1
+	r.music.sample_clock((frame%180)/60.0,0)
+	await physics_frame
+
+func go(x:int):
+	var start = r.deaths
+	for j in 1450:
+		var px:float = r.bot.position.x
+		var d := signi(roundi(x-px))
+		r.held.clear()
+		if absf(x-px)<14:
+			for k in 10: await step()
+			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
+			continue
+		var wait := false
+		for p in r.TRAPS:
+			if p[0]!=r.row: continue
+			var ahead:float = (p[1]-px)*d
+			if p[2]==0 and ahead>70 and ahead<85:
+				var t := fposmod(r.beat+p[3],8)
+				if t<3.1 or t>5.4: wait = true
+			if p[2]!=0 and ahead>75 and ahead<83 and r.bot.is_on_floor(): r.jump=0.13
+		for p in r.PITS:
+			var ahead:float = (p[1]-px)*d
+			if p[0]==r.row and ahead>78 and ahead<85 and r.bot.is_on_floor(): r.jump=0.13
+		if not wait: r.held[1]=1 if d>0 else 0
+		await step()
+		if r.deaths!=start: break
+	print("Blocked ",r.row," ",r.bot.position," target ",x," frame ",frame)
+	quit(11)
+	await physics_frame
+
+func use(x:int):
+	await go(x)
+	r.touch(7,r.controls()[2]-Vector2(101,0),true)
+	for i in 430:
+		await step()
+		if r.task and floori(r.beat)==r.pattern()[r.hits]:
+			r.touch(8,r.get_viewport_rect().size/2+Vector2(0,35),true)
+		if r.ride_to<0 and not r.task: break
+	for k in 4: await step()
+	print("Station ",x," row ",r.row," flags ",r.flags)
+
+func load_room(path):
+	r = load("res://reactor.tscn").instantiate()
+	r.store_path = path
+	root.add_child(r)
+	r.music.freeze_audio()
+	for k in 4: await step()
+
+func run():
+	var path := "user://test-reactor.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	await load_room(path)
+	r.toggle_map()
+	r.toggle_map()
+	r.music.freeze_audio()
+	for x in [800,1600,2400,4190,3200,3840,4160,3200,4250,800]: await use(x)
+	if r.flags!=51:
+		quit(12)
+		return
+	r.queue_free()
+	await process_frame
+	await load_room(path)
+	if r.row!=4 or r.flags!=51:
+		quit(13)
+		return
+	for x in [2400,2120,2400,240]: await use(x)
+	if r.flags!=63:
+		quit(14)
+		return
+	r.queue_free()
+	await process_frame
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	await load_room(path)
+	await go(1478)
+	if r.bot.position.x>1480:
+		quit(15)
+		return
+	r.bot.position.y += 120
+	await step()
+	if r.deaths!=1 or r.bot.position.x!=530:
+		quit(16)
+		return
+	for k in 40: await step()
+	for x in [1080,2400,800,3200,4160,3840,3200,2400,3200,2640,2400,240]: await use(x)
+	if r.flags!=15:
+		quit(17)
+		return
+	print("Reactor OK")
+	r.queue_free()
+	for k in 15:
+		OS.delay_msec(20)
+		await process_frame
+	quit()

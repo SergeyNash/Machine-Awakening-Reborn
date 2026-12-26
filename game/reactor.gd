@@ -1,0 +1,528 @@
+extends "res://main.gd"
+
+const STORE = "user://reactor12.cfg"
+const HEIGHT = 336
+const NAMES_R = ["Корона","Оптика","Распределитель","Насосы","Охладитель"]
+const COLORS = ["ff9147","ffbb69","bc96ff","40c4ff","52ffee"]
+const BOUNDS = [[480,4360],[460,4240],[0,4480],[510,4520],[460,4420]]
+# X and the upper floor. Every lift is reversible.
+const LINKS = [[800,1],[1080,2],[1600,0],[3200,0],[3840,1],[4160,2],[2400,3],[3200,3],[2640,1],[2120,2]]
+const NODES = [[2400,0,1,"А • ОПТИКА"],[800,4,2,"Б • НАСОСЫ"],[2400,2,4,"С • СВЯЗЬ"],[240,2,8,"Р • РЕАКТОР"],[4190,0,16,"ПАМЯТЬ I"],[4250,4,32,"ПАМЯТЬ II"]]
+const WALLS = [[2040,1,0],[2800,3,0],[1510,2,1],[3440,2,2]]
+# Floor, centre, type (laser, vent, coil), phase offset.
+const TRAPS = [[0,1930,0,0],[0,2830,2,3],[0,3610,0,4],[1,1170,0,2],[1,2910,2,4],[1,3500,0,6],[2,1790,2,3],[2,2950,0,0],[2,3170,2,4],[3,1360,1,1],[3,1870,1,5],[3,3520,1,0],[3,3840,2,4],[4,1210,1,0],[4,1950,2,2],[4,2820,1,4],[4,3620,2,1]]
+const PITS = [[0,3880],[1,1410],[2,1980],[3,1610],[4,1540],[4,2270],[4,3920]]
+const RED = "ff573d"
+var store_path := STORE
+var row := 2
+var flags := 0
+var home := Vector2i(530,2)
+var ride_to := -1
+var travel := 0.0
+var map_open := false
+var task := 0
+var hits := 0
+var missed := false
+var message := ""
+var duration := 0.0
+var beat := 0.0
+var reboot := 0.0
+var view := Vector2.ZERO
+
+
+func floor_at(n:int)->int:
+	return 262+(n-4)*HEIGHT
+
+func layout():
+	GATES = []
+	LEDGES = []
+	for n in 5:
+		var x:int = BOUNDS[n][0]
+		for pit in PITS:
+			if pit[0]!=n: continue
+			LEDGES.append(Rect2(x,floor_at(n),pit[1]-48-x,24))
+			x = pit[1]+48
+		LEDGES.append(Rect2(x,floor_at(n),BOUNDS[n][1]-x,24))
+	for rect in LEDGES: terrain.index_rect(rect)
+
+func _ready():
+	super._ready()
+	passed = true
+	active = 73
+	var cfg := ConfigFile.new()
+	if cfg.load("user://display.cfg")==OK:
+		music.mix_level = clampi(int(cfg.get_value("display","mix",80)),0,100)
+		music.offset_ms = clampi(int(cfg.get_value("display","offset",0)),-250,250)
+		fx = cfg.get_value("display","effects",true)
+	if cfg.load(store_path)==OK:
+		flags = int(cfg.get_value("r","flags",0)) & 63
+		var point = cfg.get_value("r","home",home)
+		if point is Vector2i and point.y in range(5) and point.x>=BOUNDS[point.y][0] and point.x<=BOUNDS[point.y][1]:
+			home = point
+		deaths = int(cfg.get_value("r","deaths",0))
+		play_time = float(cfg.get_value("r","time",0))
+		if flags&8:
+			flags = 0
+			home = Vector2i(530,2)
+			deaths = 0
+			play_time = 0
+	restore()
+	view = focus()
+	music.change(active,36)
+	music.resume_music()
+
+func save_here(x:int):
+	home = Vector2i(x,row)
+	var cfg := ConfigFile.new()
+	cfg.set_value("r","home",home)
+	cfg.set_value("r","flags",flags)
+	cfg.set_value("r","deaths",deaths)
+	cfg.set_value("r","time",play_time)
+	if cfg.save(store_path)!=OK: say("Не удалось сохранить")
+
+func restore():
+	row = home.y
+	bot.position = Vector2(home.x,floor_at(row)-15)
+	bot.velocity = Vector2.ZERO
+	held.clear()
+	jump = 0
+	grace = 0
+	terrain.update(self,bot.position,get_viewport_rect().size)
+
+func focus()->Vector2:
+	var s := get_viewport_rect().size
+	var y := floor_at(row)-15.0 if ride_to<0 else bot.position.y
+	return Vector2(clampf(bot.position.x-s.x*0.5,0,maxf(0,4640-s.x)),y-s.y/2-60)
+
+func say(t:String):
+	message = t
+	duration = 2.3
+
+func link()->int:
+	for p in LINKS:
+		if absf(bot.position.x-p[0])<59 and row in [p[1],p[1]+1]:
+			return p[1]+1 if row==p[1] else p[1]
+	return -1
+
+func node_here()->int:
+	for p in NODES:
+		if p[1]==row and absf(bot.position.x-p[0])<64: return p[2]
+	return 0
+
+func objective()->String:
+	match flags&7:
+		0: return "Найди А наверху и Б внизу"
+		1: return "Контур Б • нижний ярус"
+		2: return "Контур А • верхний ярус"
+		3: return "Включи связь в центре карты"
+	return "Вернись к реактору слева"
+
+func pattern()->Array:
+	match task:
+		1: return [0,4]
+		2: return [1,4,6]
+		4: return [0,3,6]
+	return [0,2,5,7]
+
+func pulse():
+	var target:int = pattern()[hits]
+	var delta := absf(fposmod(beat-target+4,8)-4)
+	if delta>0.56:
+		hits = 0
+		missed = true
+		return
+	missed = false
+	hits += 1
+	sound.pitch_scale = 1+0.18*hits
+	sound.play()
+	if hits<pattern().size(): return
+	flags |= task
+	save_here(roundi(bot.position.x))
+	say({1:"А запущен • открыт западный шлюз",2:"Б запущен • открыт восточный шлюз",4:"Питание подано • к реактору",8:"Реактор запущен"}[task])
+	if task==8: reboot = 0.01
+	task = 0
+	sound.pitch_scale = 1
+
+func interact():
+	if not bot.is_on_floor() or ride_to>=0 or cooldown>0: return
+	var id := node_here()
+	if id:
+		if flags&id: say("Уже включено")
+		elif (id==4 and flags&3!=3) or (id==8 and not (flags&4)): say(objective())
+		elif id>8:
+			flags |= id
+			save_here(roundi(bot.position.x))
+			say("Фрагмент памяти • "+("Город ещё дышит" if id==16 else "Внизу остался свет"))
+		else:
+			task = id
+			hits = 0
+			missed = false
+			held.clear()
+			bot.velocity = Vector2.ZERO
+			jump = 0
+		return
+	ride_to = link()
+	if ride_to>=0:
+		for p in LINKS:
+			if absf(bot.position.x-p[0])<59: bot.position.x = p[0]
+		travel = 0
+		jump = 0
+		bot.velocity = Vector2.ZERO
+		held.clear()
+
+func toggle_map():
+	map_open = not map_open
+	held.clear()
+	if map_open: music.freeze_audio()
+	else: music.resume_music()
+	queue_redraw()
+
+func menu():
+	get_tree().change_scene_to_file("res://campaign.tscn")
+
+func touch(id,pos,down):
+	held.erase(id)
+	if not down: return
+	var s := get_viewport_rect().size
+	if won:
+		if reboot>3: menu()
+		return
+	if stopped:
+		super.touch(id,pos,down)
+		if not stopped and map_open: music.freeze_audio()
+		return
+	if map_open:
+		if Rect2(s/2+Vector2(-249,99),Vector2(145,46)).has_point(pos): menu()
+		else: toggle_map()
+		return
+	if task:
+		if Rect2(s/2+Vector2(-90,76),Vector2(180,48)).has_point(pos):
+			task = 0
+			sound.pitch_scale = 1
+		elif Rect2(s/2+Vector2(-175,0),Vector2(350,70)).has_point(pos): pulse()
+		return
+	if pos.y<54 and pos.x<inset+124:
+		toggle_map()
+		return
+	if pos.distance_to(controls()[3])<26:
+		pause_game()
+		return
+	if ride_to>=0 or reboot>0: return
+	if pos.distance_to(controls()[2]-Vector2(101,0))<44:
+		interact()
+		return
+	if pos.y>s.y-120: super.touch(id,pos,down)
+
+func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and not stopped:
+		if won:
+			if reboot>3: menu()
+			return
+		if task:
+			if e.keycode==KEY_ESCAPE:
+				task = 0
+				sound.pitch_scale = 1
+			elif e.keycode in [KEY_SPACE,KEY_ENTER]: pulse()
+			return
+		if map_open or e.keycode==KEY_M:
+			toggle_map()
+			return
+		if e.keycode==KEY_E:
+			interact()
+			return
+		if ride_to>=0: return
+	super._input(e)
+
+func _physics_process(dt):
+	if stopped or map_open: return
+	queue_redraw()
+	elapsed += dt
+	play_time += dt
+	music.tick()
+	music.arrange(2+count_bits(flags&7),dt)
+	beat = fposmod(music.cursor+music.phase,8)
+	duration = maxf(0,duration-dt)
+	if reboot>0:
+		reboot += dt
+		won = reboot>2.5
+		return
+	if task: return
+	cooldown = maxf(0,cooldown-dt)
+	terrain.update(self,bot.position,get_viewport_rect().size)
+	if ride_to>=0:
+		travel = minf(1,travel+dt/1.5)
+		bot.position.y = lerpf(floor_at(row),floor_at(ride_to),smoothstep(0,1,travel))-15
+		if travel>=1:
+			row = ride_to
+			ride_to = -1
+			save_here(roundi(bot.position.x))
+	elif cooldown<=0:
+		walk(dt)
+	view = view.lerp(focus(),1-exp(-10*dt))
+	scroll = view.x
+
+func walk(dt):
+	var d := horizontal_input()
+	if d: face = d
+	steer(d,dt)
+	grace = 0.09 if bot.is_on_floor() else grace-dt
+	bot.velocity.y += 970*dt
+	if jump>0 and grace>0:
+		bot.velocity.y = -385
+		jump = 0
+		grace = 0
+		sound.play()
+	jump -= dt
+	bot.move_and_slide()
+	bot.position.x = clampf(bot.position.x,BOUNDS[row][0]+14,BOUNDS[row][1]-14)
+	for w in WALLS:
+		if w[1]==row and not (flags&w[2]) and absf(bot.position.x-w[0])<31:
+			bot.position.x = w[0]+signf(bot.position.x-w[0])*31
+			bot.velocity.x = 0
+	run_pixels += absf(bot.velocity.x)*dt
+	idle_time = idle_time+dt if not d else 0
+	var lost := bot.position.y>floor_at(row)+48
+	for p in TRAPS:
+		if p[0]!=row or absf(bot.position.x-p[1])>22: continue
+		var hot := fposmod(beat+p[3],8)<3
+		if (p[2]==0 and hot) or (p[2]==1 and hot and bot.position.y>floor_at(row)-62) or (p[2]==2 and bot.position.y>floor_at(row)-48):
+			lost = true
+	if lost:
+		deaths += 1
+		restore()
+		cooldown = 0.52
+		say("Возврат к последней точке")
+
+func sign_at(x,y,t,c,w=138):
+	plate(Rect2(x-w/2,y-22,w,26),"060f22ef",c,5)
+	centered(x-w/2,y-4,w,t,13,c)
+
+func ring(p:Vector2,radius:float,c,spin:float):
+	glow(p.x,p.y,radius*1.9,c+"83")
+	draw_circle(p,radius,Color("080f24"))
+	for i in 16:
+		var a := spin+i*TAU/16
+		draw_arc(p,radius-3,a,a+0.32,9,Color(c if i%4==0 else "697b99"),5,true)
+		draw_arc(p,radius*0.68,-a,-a+0.21,6,Color(c),2,true)
+	draw_circle(p,radius*0.5,Color(c+"46"))
+	draw_circle(p,radius*0.27,Color(c))
+	draw_circle(p,radius*0.16,Color("fffbe6"))
+
+func machine_at(n):
+	var x:int = n[0]
+	var y := floor_at(n[1])
+	var on := bool(flags&n[2])
+	var c:String = MINT if on else COLORS[n[1]]
+	if n[2]>8:
+		if not on:
+			ring(Vector2(x,y-48+sin(elapsed*3)*6),22,GOLD,elapsed)
+			sign_at(x,y-100,n[3],GOLD)
+		return
+	var radius := 85 if n[2]==8 else 46
+	var p := Vector2(x,y-radius-38)
+	for k in [-1,1]:
+		var edge:int = x+k*(radius+17)
+		chrome(edge-7,y-208,14,207)
+		for j in 6:
+			lamp(edge-6,y-28-j*30,12,c if on or beat>j else "355275")
+		draw_line(p,Vector2(edge,y-16),Color("354465"),14)
+	ring(p,radius,c,elapsed*(0.6 if on else 0.13)+reboot)
+	if n[2]==8:
+		draw_arc(p,76,-PI/2,-PI/2+TAU*(0.01+0.98*minf(1,reboot/2)),72,Color(MINT),4)
+	alloy(x-40,y-28,80,28)
+	lamp(x-34,y-23,68,c)
+	sign_at(x,y-150 if radius==46 else y-198,n[3],c,160)
+
+func trap_art(p):
+	var x:int = p[1]
+	var y := floor_at(p[0])
+	var t := fposmod(beat+p[3],8)
+	var hot := t<3
+	var c := RED if hot else GOLD if t>=7 else MINT
+	if p[2]==2:
+		alloy(x-20,y-12,40,12)
+		for i in 5:
+			var a := Vector2(x-16+i*8,y-10)
+			draw_colored_polygon(PackedVector2Array([a+Vector2(-4,0),a+Vector2(0,-19),a+Vector2(4,0)]),Color("ff7148"))
+		glow(x,y-10,40,"ff481488")
+		sign_at(x,y-94,"Прыжок",GOLD,86)
+		return
+	alloy(x-26,y-7,52,15)
+	lamp(x-20,y-8,40,c)
+	if p[2]==0:
+		chrome(x-7,y-323,14,160)
+		alloy(x-24,y-174,48,20)
+		lamp(x-16,y-157,32,c)
+		if hot or t>=7:
+			box(x-8,y-153,16,146,c+"33")
+			box(x-2,y-153,4,146,c)
+			if hot: box(x-1,y-153,2,146,"fffcd8")
+	else:
+		for i in 8:
+			var h := fposmod(elapsed*2+i*0.13,1)
+			var a := Vector2(x+sin(i*5+h)*15,y-8-h*(84 if hot else 18))
+			draw_circle(a,4+h*7,Color(c,0.68*(1-h)))
+	glow(x,y-14,58,c+"91")
+	plate(Rect2(x-62,y-206,124,39),INK,c)
+	centered(x-60,y-191,120,"ЛАЗЕР" if p[2]==0 else "ПАР",11,c)
+	for j in 8:
+		box(x-54+j*14,y-186,11,8,RED if (j+p[3])%8<3 else "296475")
+		if floori(beat)==j: box(x-54+j*14,y-175,11,3,"ffffff")
+
+func landscape(s):
+	skyline(s,(s.y-360)/2)
+	draw_set_transform(Vector2.ZERO)
+	box(0,0,s.x,s.y,"13092b64")
+	box(0,0,s.x,s.y,COLORS[row]+"1d")
+	draw_set_transform(-view.round())
+	for n in 5:
+		var y := floor_at(n)
+		if y<view.y-50 or y>view.y+s.y+300: continue
+		var c:String = COLORS[n]
+		for k in range(floori(view.x/320),ceili((view.x+s.x)/320)+1):
+			var x := k*320
+			beam(x,y-308,16,308,"242b4a")
+			for j in 7: box(x+3,y-295+j*40,9,18,c+"74")
+			box(x,y-256,320,8,"091826")
+			box(x,y-252,320,2,c+"83")
+			if fx:
+				glow(x+110,y-227,148,c+"47")
+				for j in 10:
+					box(x+28+j*29,y-fposmod(elapsed*(8+j)+j*175,260),2,3,c+"a0")
+		for edge in BOUNDS[n]:
+			beam(edge-10,y-302,20,303,"374769")
+			for j in 9: lamp(edge-6,y-18-j*29,12,c)
+	for rect in LEDGES:
+		var y:int = int(rect.position.y)
+		if y<view.y-42 or y>view.y+s.y: continue
+		var a := maxi(int(rect.position.x),int(view.x)-40)
+		var b := mini(int(rect.end.x),int(view.x+s.x)+40)
+		if a>=b: continue
+		var c:String = COLORS[4+(y-262)/HEIGHT]
+		box(a,y,b-a,50,"09162b")
+		var start := int(rect.position.x)+floori((a-rect.position.x)/80)*80
+		for x in range(start,b,80):
+			var w := mini(80,int(rect.end.x)-x)
+			if w>7: alloy(x,y,w,19)
+			if w>=40: lamp(x+10,y+11,24,c)
+			draw_line(Vector2(x,y+21),Vector2(x+w,y+46),Color("344063"),6)
+		box(a,y,b-a,2,"e6ffff")
+	for pit in PITS:
+		var y := floor_at(pit[0])
+		for j in 6: box(pit[1]-44+j*16,y+35,9,3,RED)
+	for p in LINKS:
+		var x:int = p[0]
+		if x<view.x-80 or x>view.x+s.x+80: continue
+		var y := floor_at(p[1])
+		for k in [-54,54]:
+			beam(x+k,y,6,HEIGHT,"304665")
+			for j in 11: box(x+k,y+20+j*29,5,10,"42fffe92")
+		var moving := ride_to>=0 and bot.position.x==x
+		if moving: tower.cabin(self,x,bot.position.y+15,ride_to<row,true)
+		else:
+			tower.cabin(self,x,y,false,true)
+			tower.cabin(self,x,y+HEIGHT,true,true)
+	for w in WALLS:
+		var y := floor_at(w[1])
+		var x:int = w[0]
+		var open := bool(flags&w[2])
+		var h := 103 if open else 304
+		alloy(x-19,y-304,38,h)
+		for i in range(0,h-14,24): lamp(x-14,y-300+i,28,MINT if open else RED)
+		if w[2]: sign_at(x,y-152,"Открыто" if open else ("Нужен А" if w[2]==1 else "Нужен Б"),MINT if open else GOLD,112)
+	for p in TRAPS:
+		if absf(floor_at(p[0])-view.y-230)<340 and p[1]>view.x-80 and p[1]<view.x+s.x+80: trap_art(p)
+	for n in NODES:
+		if absf(floor_at(n[1])-view.y-230)<340 and n[0]>view.x-130 and n[0]<view.x+s.x+130: machine_at(n)
+	draw_set_transform((bot.position-view).round(),0,Vector2(face,1))
+	avatar()
+	draw_set_transform(Vector2.ZERO)
+
+func map_pos(x,n)->Vector2:
+	return Vector2(59+x*0.109,79+n*41)
+
+func diagram(s):
+	box(0,0,s.x,s.y,"02081ceb")
+	draw_set_transform((s-Vector2(600,360))/2)
+	plate(Rect2(24,18,552,324),"070f25f9","6487a7",15)
+	centered(35,47,530,"Р Е А К Т О Р    /    "+objective(),15,ICE)
+	for i in 5:
+		draw_line(map_pos(BOUNDS[i][0],i),map_pos(BOUNDS[i][1],i),Color(COLORS[i]),4)
+		centered(28,84+i*41,24,str(5-i),12,COLORS[i])
+	for p in LINKS:
+		var a := map_pos(p[0],p[1])
+		draw_line(a,a+Vector2(0,41),Color("93bede"),3)
+		for d in [0,41]: draw_circle(a+Vector2(0,d),5,Color(ICE))
+	for w in WALLS:
+		if not flags&w[2]:
+			var a := map_pos(w[0],w[1])
+			box(a.x-4,a.y-11,8,22,RED)
+	for n in NODES:
+		if n[2]>8 and not (flags&n[2]): continue
+		var a := map_pos(n[0],n[1])
+		var c := MINT if flags&n[2] else GOLD
+		plate(Rect2(a-Vector2(16,12),Vector2(32,24)),INK,c,4)
+		centered(a.x-16,a.y+5,32,{1:"А",2:"Б",4:"С",8:"Р",16:"I",32:"II"}[n[2]],14,c)
+	var me := map_pos(bot.position.x,row)
+	draw_circle(me,10,Color("ffffff"),false,2)
+	draw_circle(me,5,Color("ffffff"))
+	centered(30,272,540,"●  Вы      А, Б  Контуры      С  Связь      Р  Реактор      ▌  Заслон",12,ICE)
+	plate(Rect2(51,281,145,42),INK,"63869d")
+	centered(51,307,145,"В меню",15,ICE)
+	centered(209,308,342,"Коснись карты для возврата",14,MINT)
+	draw_set_transform(Vector2.ZERO)
+
+func rhythm(s):
+	box(0,0,s.x,s.y,"03091ddf")
+	draw_set_transform(s/2)
+	plate(Rect2(-242,-139,484,278),"06162afc",MINT,16)
+	centered(-220,-105,440,"СИНХРОНИЗАЦИЯ   •   "+str(hits)+" / "+str(pattern().size()),16,MINT)
+	centered(-225,-77,450,"Начни снова с первой отметки" if missed else "Нажми в момент вспышки жёлтой доли",15,ICE)
+	for i in 8:
+		var j := pattern().find(i)
+		var c := MINT if j>=0 and j<hits else GOLD if j>=0 else "203952"
+		var x := -191+i*48
+		plate(Rect2(x,-60,44,41),c,ICE if floori(beat)==i else INK)
+		centered(x,-33,44,str(i+1),18,ICE if j<0 else INK)
+		if floori(beat)==i: box(x,-15,44,4,"ffffff")
+	var ready := absf(fposmod(beat-pattern()[hits]+4,8)-4)<=0.56
+	plate(Rect2(-175,0,350,70),GOLD if ready else INK,GOLD)
+	centered(-175,43,350,"ЖМИ" if ready else "Жди долю "+str(pattern()[hits]+1),23,INK if ready else GOLD)
+	centered(-90,105,180,"Закрыть",15,ICE)
+	draw_set_transform(Vector2.ZERO)
+
+func _draw():
+	var s := get_viewport_rect().size
+	landscape(s)
+	if stopped:
+		selection(s)
+		return
+	if map_open:
+		diagram(s)
+		return
+	if task:
+		rhythm(s)
+		return
+	if reboot>0:
+		box(0,0,s.x,s.y,Color(0.23,1,0.92,0.42*exp(-reboot)))
+		plate(Rect2(s.x/2-210,60,420,104),INK,MINT)
+		centered(s.x/2-200,98,400,"Реактор запущен",24,MINT)
+		centered(s.x/2-200,131,400,"Память %d/2    •    %s" % [count_bits(flags&48),"В меню" if won else "Подача энергии…"],15,ICE)
+		return
+	pads(0)
+	var cx := s.x/2
+	plate(Rect2(inset,9,110,38),INK,MINT)
+	centered(inset,33,110,"КАРТА  •  0"+str(5-row),14,MINT)
+	sign_at(s.x-inset-24,36,"Ⅱ",ICE,44)
+	for i in 8:
+		var x := cx-94+i*24
+		var on := floori(beat)==i
+		plate(Rect2(x,10,20,22),GOLD if on else INK,COLORS[row],4)
+		centered(x,26,20,str(i+1),12,INK if on else ICE)
+	centered(cx-175,52,350,message if duration>0 else objective(),14,GOLD if duration>0 else ICE)
+	centered(s.x-inset-160,29,106,NAMES_R[row],11,COLORS[row])
+	if ride_to<0 and (link()>=0 or node_here()):
+		var p:Vector2 = controls()[2]-Vector2(101,0)
+		draw_circle(p,36,Color(INK))
+		draw_circle(p,34,Color(GOLD),false,2)
+		centered(p.x-34,p.y+5,68,("Вверх" if link()<row else "Вниз") if link()>=0 else ("Взять" if node_here()>8 else "Пульт"),14,GOLD)

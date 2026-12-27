@@ -2,17 +2,24 @@ extends "res://main.gd"
 
 const STORE = "user://reactor12.cfg"
 const HEIGHT = 336
-const NAMES_R = ["Корона","Оптика","Распределитель","Насосы","Охладитель"]
-const COLORS = ["ff9147","ffbb69","bc96ff","40c4ff","52ffee"]
-const BOUNDS = [[480,4360],[460,4240],[0,4480],[510,4520],[460,4420]]
+var NAMES_R = ["Корона","Оптика","Распределитель","Насосы","Охладитель"]
+var COLORS = ["ff9147","ffbb69","bc96ff","40c4ff","52ffee"]
+var BOUNDS = [[480,4360],[460,4240],[0,4480],[510,4520],[460,4420]]
 # X and the upper floor. Every lift is reversible.
-const LINKS = [[800,1],[1080,2],[1600,0],[3200,0],[3840,1],[4160,2],[2400,3],[3200,3],[2640,1],[2120,2]]
-const NODES = [[2400,0,1,"А • ОПТИКА"],[800,4,2,"Б • НАСОСЫ"],[2400,2,4,"С • СВЯЗЬ"],[240,2,8,"Р • РЕАКТОР"],[4190,0,16,"ПАМЯТЬ I"],[4250,4,32,"ПАМЯТЬ II"]]
-const WALLS = [[2040,1,0],[2800,3,0],[1510,2,1],[3440,2,2]]
+var LINKS = [[800,1],[1080,2],[1600,0],[3200,0],[3840,1],[4160,2],[2400,3],[3200,3],[2640,1],[2120,2]]
+var NODES = [[2400,0,1,"А • ОПТИКА"],[800,4,2,"Б • НАСОСЫ"],[2400,2,4,"С • СВЯЗЬ"],[240,2,8,"Р • РЕАКТОР"],[4190,0,16,"ПАМЯТЬ I"],[4250,4,32,"ПАМЯТЬ II"]]
+var WALLS = [[2040,1,0],[2800,3,0],[1510,2,1],[3440,2,2]]
 # Floor, centre, type (laser, vent, coil), phase offset.
-const TRAPS = [[0,1930,0,0],[0,2830,2,3],[0,3610,0,4],[1,1170,0,2],[1,2910,2,4],[1,3500,0,6],[2,1790,2,3],[2,2950,0,0],[2,3170,2,4],[3,1360,1,1],[3,1870,1,5],[3,3520,1,0],[3,3840,2,4],[4,1210,1,0],[4,1950,2,2],[4,2820,1,4],[4,3620,2,1]]
-const PITS = [[0,3880],[1,1410],[2,1980],[3,1610],[4,1540],[4,2270],[4,3920]]
+var TRAPS = [[0,1930,0,0],[0,2830,2,3],[0,3610,0,4],[1,1170,0,2],[1,2910,2,4],[1,3500,0,6],[2,1790,2,3],[2,2950,0,0],[2,3170,2,4],[3,1360,1,1],[3,1870,1,5],[3,3520,1,0],[3,3840,2,4],[4,1210,1,0],[4,1950,2,2],[4,2820,1,4],[4,3620,2,1]]
+var PITS = [[0,3880],[1,1410],[2,1980],[3,1610],[4,1540],[4,2270],[4,3920]]
 const RED = "ff573d"
+var world_id := 2
+var title := "Реактор"
+var legend := "А, Б  Контуры    С  Связь    Р  Реактор"
+var symbols := {1:"А",2:"Б",4:"С",8:"Р",16:"I",32:"II"}
+var messages := {1:"А запущен • открыт западный шлюз",2:"Б запущен • открыт восточный шлюз",4:"Питание подано • к реактору",8:"Реактор запущен"}
+var memories := ["В день остановки нас отвели под город.", "Снизу до сих пор зовут по старой линии."]
+var ending_line := "В Литейной загорелись печи."
 var store_path := STORE
 var row := 2
 var flags := 0
@@ -138,21 +145,29 @@ func pulse():
 	if hits<pattern().size(): return
 	flags |= task
 	save_here(roundi(bot.position.x))
-	say({1:"А запущен • открыт западный шлюз",2:"Б запущен • открыт восточный шлюз",4:"Питание подано • к реактору",8:"Реактор запущен"}[task])
+	say(messages[task])
 	if task==8: reboot = 0.01
 	task = 0
 	sound.pitch_scale = 1
 
+func extra_action()->String:
+	return ""
+
+func terrain_action()->bool:
+	return false
+
 func interact():
 	if not bot.is_on_floor() or ride_to>=0 or cooldown>0: return
+	if terrain_action(): return
 	var id := node_here()
 	if id:
-		if flags&id: say("Уже включено")
+		if flags&id: say(memories[0 if id==16 else 1] if id>8 else "Уже включено")
 		elif (id==4 and flags&3!=3) or (id==8 and not (flags&4)): say(objective())
 		elif id>8:
 			flags |= id
 			save_here(roundi(bot.position.x))
-			say("Фрагмент памяти • "+("Город ещё дышит" if id==16 else "Внизу остался свет"))
+			say(memories[0 if id==16 else 1])
+			duration = 5
 		else:
 			task = id
 			hits = 0
@@ -285,13 +300,16 @@ func walk(dt):
 	for p in TRAPS:
 		if p[0]!=row or absf(bot.position.x-p[1])>22: continue
 		var hot := fposmod(beat+p[3],8)<3
-		if (p[2]==0 and hot) or (p[2]==1 and hot and bot.position.y>floor_at(row)-62) or (p[2]==2 and bot.position.y>floor_at(row)-48):
+		if extra_danger(p) or (p[2]==0 and hot) or (p[2]==1 and hot and bot.position.y>floor_at(row)-62) or (p[2]==2 and bot.position.y>floor_at(row)-48):
 			lost = true
 	if lost:
 		deaths += 1
 		restore()
 		cooldown = 0.52
 		say("Возврат к последней точке")
+
+func extra_danger(_p)->bool:
+	return false
 
 func sign_at(x,y,t,c,w=138):
 	plate(Rect2(x-w/2,y-22,w,26),"060f22ef",c,5)
@@ -317,6 +335,7 @@ func machine_at(n):
 		if not on:
 			ring(Vector2(x,y-48+sin(elapsed*3)*6),22,GOLD,elapsed)
 			sign_at(x,y-100,n[3],GOLD)
+			if node_here()==n[2]: sign_at(x,y-135,"История города • по желанию",ICE,238)
 		return
 	var radius := 85 if n[2]==8 else 46
 	var p := Vector2(x,y-radius-38)
@@ -429,7 +448,7 @@ func landscape(s):
 		var h := 103 if open else 304
 		alloy(x-19,y-304,38,h)
 		for i in range(0,h-14,24): lamp(x-14,y-300+i,28,MINT if open else RED)
-		if w[2]: sign_at(x,y-152,"Открыто" if open else ("Нужен А" if w[2]==1 else "Нужен Б"),MINT if open else GOLD,112)
+		if w[2]: sign_at(x,y-152,"Открыто" if open else "Нужен "+symbols[w[2]],MINT if open else GOLD,112)
 	for p in TRAPS:
 		if absf(floor_at(p[0])-view.y-230)<340 and p[1]>view.x-80 and p[1]<view.x+s.x+80: trap_art(p)
 	for n in NODES:
@@ -445,7 +464,7 @@ func diagram(s):
 	box(0,0,s.x,s.y,"02081ceb")
 	draw_set_transform((s-Vector2(600,360))/2)
 	plate(Rect2(24,18,552,324),"070f25f9","6487a7",15)
-	centered(35,47,530,"Р Е А К Т О Р    /    "+objective(),15,ICE)
+	centered(35,47,530,title+"   /   "+objective(),15,ICE)
 	for i in 5:
 		draw_line(map_pos(BOUNDS[i][0],i),map_pos(BOUNDS[i][1],i),Color(COLORS[i]),4)
 		centered(28,84+i*41,24,str(5-i),12,COLORS[i])
@@ -462,17 +481,18 @@ func diagram(s):
 		var a := map_pos(n[0],n[1])
 		var c := MINT if flags&n[2] else GOLD
 		plate(Rect2(a-Vector2(16,12),Vector2(32,24)),INK,c,4)
-		centered(a.x-16,a.y+5,32,{1:"А",2:"Б",4:"С",8:"Р",16:"I",32:"II"}[n[2]],14,c)
+		centered(a.x-16,a.y+5,32,symbols[n[2]],14,c)
 	var me := map_pos(bot.position.x,row)
-	if node_here():
-		me.y -= 21
-		draw_line(me+Vector2(0,6),me+Vector2(0,10),Color.WHITE,2)
+	if node_here() and (node_here()<16 or flags&node_here()):
+		me.y += 20 if row==0 else -21
+		draw_line(me+Vector2(0,-6 if row==0 else 6),me+Vector2(0,-10 if row==0 else 10),Color.WHITE,2)
 	draw_circle(me,7,Color("ffffff"),false,2)
 	draw_circle(me,3,Color("ffffff"))
-	centered(30,272,540,"●  Вы      А, Б  Контуры      С  Связь      Р  Реактор      ▌  Заслон",12,ICE)
+	centered(30,272,540,"● Вы    "+legend+"    ▌ Заслон",12,ICE)
 	plate(Rect2(51,281,145,42),INK,"63869d")
 	centered(51,307,145,"В меню",15,ICE)
-	centered(209,308,342,"Коснись карты для возврата",14,MINT)
+	centered(200,302,350,"Память %d/2 • необязательно" % count_bits(flags&48),14,MINT)
+	centered(200,319,350,"Коснись карты для возврата",11,ICE)
 	draw_set_transform(Vector2.ZERO)
 
 func rhythm(s):
@@ -508,25 +528,29 @@ func _draw():
 		return
 	if reboot>0:
 		box(0,0,s.x,s.y,Color(0.23,1,0.92,0.42*exp(-reboot)))
-		plate(Rect2(s.x/2-210,60,420,104),INK,MINT)
-		centered(s.x/2-200,98,400,"Реактор запущен",24,MINT)
-		centered(s.x/2-200,131,400,"Память %d/2    •    %s" % [count_bits(flags&48),"В меню" if won else "Подача энергии…"],15,ICE)
+		plate(Rect2(s.x/2-210,60,420,193),INK,MINT)
+		centered(s.x/2-200,98,400,messages[8],24,MINT)
+		centered(s.x/2-200,130,400,ending_line,15,ICE)
+		for j in 2:
+			if flags & (16<<j):
+				centered(s.x/2-200,158+j*22,400,memories[j],13,GOLD)
+		centered(s.x/2-200,224,400,"Память %d/2    •    %s" % [count_bits(flags&48),"В меню" if won else "Подача энергии…"],15,ICE)
 		return
 	pads(0)
 	var cx := s.x/2
 	plate(Rect2(inset,9,110,38),INK,MINT)
-	centered(inset,33,110,"КАРТА  •  0"+str(5-row),14,MINT)
+	centered(inset,33,110,"КАРТА",14,MINT)
 	sign_at(s.x-inset-24,36,"Ⅱ",ICE,44)
 	for i in 8:
 		var x := cx-94+i*24
 		var on := floori(beat)==i
 		plate(Rect2(x,10,20,22),GOLD if on else INK,COLORS[row],4)
 		centered(x,26,20,str(i+1),12,INK if on else ICE)
-	plate(Rect2(cx-151,35,302,22),"040f24ec","30435b",4)
-	centered(cx-150,51,300,message if duration>0 else objective(),13,GOLD if duration>0 else ICE)
-	centered(s.x-inset-160,29,106,NAMES_R[row],11,COLORS[row])
-	if ride_to<0 and (link()>=0 or node_here()):
+	plate(Rect2(cx-182,35,364,22),"040f24ec","30435b",4)
+	centered(cx-181,51,362,message if duration>0 else objective(),13,GOLD if duration>0 else ICE)
+	centered(s.x-inset-183,29,130,str(5-row)+" • "+NAMES_R[row],11,COLORS[row])
+	if ride_to<0 and (link()>=0 or node_here() or extra_action()!=""):
 		var p:Vector2 = controls()[2]-Vector2(101,0)
 		draw_circle(p,36,Color(INK))
 		draw_circle(p,34,Color(GOLD),false,2)
-		centered(p.x-34,p.y+5,68,("Вверх" if link()<row else "Вниз") if link()>=0 else ("Взять" if node_here()>8 else "Пульт"),14,GOLD)
+		centered(p.x-34,p.y+5,68,extra_action() if extra_action()!="" else ("Вверх" if link()<row else "Вниз") if link()>=0 else ("Архив" if node_here()>8 else "Пульт"),14,GOLD)

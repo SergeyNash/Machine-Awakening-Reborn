@@ -30,8 +30,10 @@ func run():
 		quit(11)
 		return
 	menu.select_action("reset")
-	menu.select_action("tower")
-	menu.select_action("play")
+	if menu.screen!="intro":
+		quit(30)
+		return
+	menu.select_action("begin")
 	await physics_frame
 	var r = current_scene
 	r.record_path = "user://test-room.cfg"

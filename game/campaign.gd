@@ -2,6 +2,48 @@ extends "res://main.gd"
 
 const WORLDS = ["Ремцех","Реактор","Литейная","Разгон","Приливы","Призма","Всплеск","Ядро"]
 var reactor_status := 0
+var foundry_status := 0
+var chapter := 0
+var story_time := 0.0
+const STORY = [
+	["Последний на смене", "В башне погас свет. На смену вышел только ты.", "На пультах задай ритм прессам и поднимись к шахте.", "Если запитать ворота, откроется путь к Реактору."],
+	["Ответ из глубины", "Ворота ожили. За ними слышен стук из-под города.", "Включи оптику А наверху и насосы Б внизу.", "Соедини их на пульте С и вернись к реактору Р."],
+	["Последний поезд", "Печи снова горят. Но в приводе поезда нет шестерни.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В тоннеле кто-то ждёт."]
+]
+const ROUTES = ["","res://reactor.tscn","res://foundry.tscn"]
+const SAVES = ["","user://reactor12.cfg","user://foundry13.cfg"]
+
+func story_open(i:int):
+	chapter = i
+	story_time = 0
+	show_page("intro")
+
+func enter_chapter():
+	if chapter==0:
+		play_world()
+	else:
+		get_tree().change_scene_to_file(ROUTES[chapter])
+
+func _process(dt):
+	if screen=="intro":
+		story_time += dt
+		queue_redraw()
+
+func story_art(x,y):
+	var lines:Array = STORY[chapter]
+	var c:String = [MINT,"c59dff","ffac52"][chapter]
+	plate(Rect2(x+32,y+21,536,315),"041125f4",c,14)
+	centered(x,y+53,600,"СИГНАЛ   0%d   /   %s" % [chapter+1,WORLDS[chapter].to_upper()],13,c)
+	for j in 35:
+		var h := 2+absf(sin(story_time*4+j*0.68))*14*(1-absf(j-17)/18)
+		box(x+162+j*8,y+82-h,4,h*2,c)
+	centered(x,y+132,600,lines[0],26,"f5ffff")
+	for j in 3:
+		centered(x+37,y+165+j*26,526,lines[j+1],15,ICE if j==0 else "ffffff")
+	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","У расплава нажми «Вода» на доле 1 или 5. Память по желанию."][chapter],13,c)
+	action("begin",x+304,y+273,227,"В путь  ›",true)
+	action("home",x+69,y+273,215,"В меню")
+
 var practice := false
 var screen := "home"
 var cleared := 0
@@ -33,6 +75,8 @@ func _ready():
 		var saved := ConfigFile.new()
 		if saved.load("user://reactor12.cfg")==OK:
 			reactor_status = int(saved.get_value("r","flags",0))
+		if saved.load(SAVES[2])==OK:
+			foundry_status = int(saved.get_value("r","flags",0))
 	else:
 		if cleared>0 and cleared<=marks.size():
 			checkpoint = marks[cleared-1]
@@ -181,8 +225,19 @@ func select_action(key):
 		music.freeze_audio()
 		listening_saved = false
 	match key:
-		"reactor","reactor_tile":
-			get_tree().change_scene_to_file("res://reactor.tscn")
+		"begin":
+			enter_chapter()
+		"story":
+			show_page("stories")
+		"story0","story1","story2":
+			story_open(int(key.right(1)))
+		"reactor","reactor_tile","foundry":
+			chapter = 2 if key=="foundry" else 1
+			var state := foundry_status if chapter==2 else reactor_status
+			if not FileAccess.file_exists(SAVES[chapter]) or state&8:
+				story_open(chapter)
+			else:
+				enter_chapter()
 		"try":
 			practice = true
 			cleared = marks.size()
@@ -213,6 +268,8 @@ func select_action(key):
 		"floor","play":
 			if suspended:
 				select_action("resume")
+			elif cleared==0 or percent()==100:
+				story_open(0)
 			else:
 				play_world()
 		"new":
@@ -232,7 +289,7 @@ func select_action(key):
 			deaths = 0
 			falls = 0
 			save_progress()
-			show_page("intro")
+			story_open(0)
 		"resume":
 			suspended = false
 			stopped = false
@@ -306,30 +363,33 @@ func _draw():
 	actions.clear()
 	match screen:
 		"home":
-			centered(x,y+68,600,"П Р О Б У Ж Д Е Н И Е",19,MINT)
-			centered(x,y+119,600,"МАШИНЫ",48,"ecffff")
-			centered(x,y+145,600,"Р Е М Ц Е Х     /     %d%%" % percent(),12,GOLD)
+			centered(x,y+48,600,"П Р О Б У Ж Д Е Н И Е",18,MINT)
+			centered(x,y+94,600,"МАШИНЫ",42,"ecffff")
+			action("play",x+32,y+115,258,"01   Ремцех   ·   %d%%" % percent())
+			action("reactor",x+310,y+115,258,"02   Реактор"+("   ✓" if reactor_status&8 else ""))
+			action("foundry",x+32,y+167,536,"03     Л И Т Е Й Н А Я"+("     ✓" if foundry_status&8 else "     ›"),true)
+			action("tower",x+32,y+219,258,"Карта башни")
+			action("story",x+310,y+219,258,"Сюжет")
+			action("new",x+32,y+271,258,"Заново с Ремцеха")
 			if cleared:
-				action("play",x+170,y+167,260,"Пройти заново" if percent()==100 else "Продолжить",true)
-			action("new",x+32,y+(219 if cleared else 167),260,"Новая игра",not cleared)
-			action("reactor",x+308,y+(219 if cleared else 167),260,"02  Реактор  •  заново" if reactor_status&8 else "02  Реактор  •  далее" if FileAccess.file_exists("user://reactor12.cfg") else "02  Реактор  ›",true)
-			action("tower",x+(32 if cleared else 170),y+(271 if cleared else 219),260,"Карта башни")
-			if cleared:
-				action("listen",x+308,y+271,260,"Остановить" if listening_saved else "Мой ритм")
+				action("listen",x+310,y+271,258,"Остановить" if listening_saved else "Мой ритм")
+			else:
+				action("try",x+310,y+271,258,"Проба шахты")
+		"stories":
+			centered(x,y+59,600,"АРХИВ СИГНАЛОВ",21,MINT)
+			for i in 3:
+				action("story"+str(i),x+79,y+86+54*i,442,WORLDS[i]+"   /   "+STORY[i][0])
+			action("home",x+180,y+266,240,"В меню")
 		"confirm":
 			centered(x,y+116,600,"Начать заново?",24,ICE)
 			centered(x,y+155,600,"Сбросится только маршрут Ремцеха.",15,"ffffff")
 			action("home",x+70,y+211,220,"Отмена")
 			action("reset",x+310,y+211,220,"Начать заново",true)
 		"intro":
-			centered(x,y+68,600,"С И Г Н А Л    /    0 1",13,GOLD)
-			centered(x,y+118,600,"Башня замолчала.",27,ICE)
-			centered(x,y+159,600,"Внизу, в Ремцехе, проснулся последний ремонтный робот.",15,"ffffff")
-			centered(x,y+190,600,"Верни машинам ритм. Поднимись к Ядру и зажги город.",15,"ffffff")
-			action("tower",x+180,y+252,240,"К башне   ›",true)
+			story_art(x,y)
 		"tower":
 			centered(x,y+78,255,"БАШНЯ",28,ICE)
-			centered(x,y+109,255,"М И Р Ы    0 2   /   0 8",12,GOLD)
+			centered(x,y+109,255,"М И Р Ы    0 3   /   0 8",12,GOLD)
 			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
 			centered(x,y+173,255,"Реактор запущен" if reactor_status&8 else "Открыт мир 02 • Реактор",12,ICE)
 			action("reactor" if not suspended and percent()==100 else "play",x+23,y+211,210,"Вернуться" if suspended else "В Реактор" if percent()==100 else "В Ремцех",true)
@@ -341,8 +401,10 @@ func _draw():
 				var top := y+284-i*37
 				var left := x+266+i*7
 				var w := 300-i*14
-				plate(Rect2(left,top,w,33),"095660" if i<2 else "071e32","46ffe1" if i<2 else "39607a",6)
-				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i<2 else "91aabd")
+				plate(Rect2(left,top,w,33),"095660" if i<3 else "071e32","46ffe1" if i<3 else "39607a",6)
+				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i<3 else "91aabd")
+				if i==2 and not suspended:
+					actions["foundry"] = Rect2(left,top,w,33)
 				if i==1 and not suspended:
 					actions["reactor_tile"] = Rect2(left,top,w,33)
 				if i==0:

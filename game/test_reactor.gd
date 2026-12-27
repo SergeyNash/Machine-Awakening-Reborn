@@ -26,7 +26,10 @@ func go(x:int):
 			if p[2]==0 and ahead>70 and ahead<85:
 				var t := fposmod(r.beat+p[3],8)
 				if t<3.1 or t>5.4: wait = true
-			if p[2]!=0 and ahead>75 and ahead<83 and r.bot.is_on_floor(): r.jump=0.13
+			if p[2]==3 and ahead>28 and ahead<145 and r.extra_danger(p):
+				wait = true
+				if r.bot.is_on_floor(): r.interact()
+			if p[2] in [1,2] and ahead>75 and ahead<83 and r.bot.is_on_floor(): r.jump=0.13
 		for p in r.PITS:
 			var ahead:float = (p[1]-px)*d
 			if p[0]==r.row and ahead>78 and ahead<85 and r.bot.is_on_floor(): r.jump=0.13

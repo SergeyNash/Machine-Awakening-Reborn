@@ -15,25 +15,27 @@ func capture():
 	var room = load("res://campaign.tscn").instantiate()
 	root.add_child(room)
 	room.set_physics_process(false)
-	room.screen = ""
-	for i in 8:
-		await process_frame
 	await shot(room,"")
+	room.story_open(2)
+	await shot(room,"-story")
 	room.queue_free()
 	await process_frame
-	var r = load("res://reactor.tscn").instantiate()
-	r.store_path = "user://capture-reactor.cfg"
+	var r = load("res://foundry.tscn").instantiate()
+	r.store_path = "user://capture-foundry.cfg"
 	root.add_child(r)
 	r.set_physics_process(false)
 	r.music.freeze_audio()
 	r.beat = 1.4
-	for item in [[410,2,"-core"],[1310,1,"-laser"],[1450,3,"-pumps"],[2400,0,"-station"],[2400,2,"-map"],[800,4,"-rhythm"]]:
+	r.elapsed = 3.2
+	for item in [[2210,2,"-furnace"],[830,0,"-flow"],[4080,2,"-train"],[1980,2,"-map"]]:
 		r.home = Vector2i(item[0],item[1])
 		r.restore()
 		r.view = r.focus()
 		r.scroll = r.view.x
 		r.map_open = item[2]=="-map"
-		if r.map_open: r.flags = 1
-		if item[2]=="-rhythm": r.task = 2
+		r.flags = 3 if item[2]=="-furnace" else 7 if item[2]=="-train" else 0
 		await shot(r,item[2])
+	r.queue_free()
+	for k in 12:
+		await process_frame
 	quit()

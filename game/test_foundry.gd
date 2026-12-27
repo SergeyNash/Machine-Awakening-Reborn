@@ -7,8 +7,44 @@ func load_room(path):
 	r.music.freeze_audio()
 	for k in 5: await step()
 
+func lift_check(path)->bool:
+	var cfg := ConfigFile.new()
+	cfg.set_value("r","home",Vector2i(3400,3))
+	cfg.set_value("r","flags",3)
+	cfg.save(path)
+	await load_room(path)
+	for i in 150: await step()
+	if r.deaths or not r.bot.is_on_floor() or r.flags!=3: return false
+	for dock in r.LINKS:
+		for n in [dock[1],dock[1]+1]:
+			var supported := false
+			for slab in r.LEDGES:
+				if slab.position.y==r.floor_at(n) and slab.position.x<=dock[0]-64 and slab.end.x>=dock[0]+64:
+					supported = true
+			if not supported:
+				print("Missing platform ",dock,n)
+				return false
+	for n in [4,3]:
+		await use(3400)
+		if r.row!=n or r.deaths or not r.bot.is_on_floor(): return false
+	r.bot.position.y += 150
+	for i in 60: await step()
+	if r.deaths!=1 or not r.bot.is_on_floor(): return false
+	await go(3240)
+	if r.bot.position.x>3260 or r.flags!=3 or r.deaths!=1: return false
+	await use(1970)
+	await use(2350)
+	if r.flags!=7 or r.deaths!=1: return false
+	r.queue_free()
+	await process_frame
+	print("Slag lift OK")
+	return true
+
 func run():
 	var path := "user://test-foundry.cfg"
+	if not await lift_check(path):
+		quit(35)
+		return
 	for order in 2:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		await load_room(path)

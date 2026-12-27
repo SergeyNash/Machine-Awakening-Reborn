@@ -27,13 +27,13 @@ func capture():
 	r.music.freeze_audio()
 	r.beat = 1.4
 	r.elapsed = 3.2
-	for item in [[2210,2,"-furnace"],[830,0,"-flow"],[4080,2,"-train"],[1980,2,"-map"]]:
+	for item in [[3400,3,"-lift"],[2210,2,"-furnace"],[830,0,"-flow"],[4080,2,"-train"],[1980,2,"-map"]]:
 		r.home = Vector2i(item[0],item[1])
 		r.restore()
 		r.view = r.focus()
 		r.scroll = r.view.x
 		r.map_open = item[2]=="-map"
-		r.flags = 3 if item[2]=="-furnace" else 7 if item[2]=="-train" else 0
+		r.flags = 3 if item[2] in ["-furnace","-lift"] else 7 if item[2]=="-train" else 0
 		await shot(r,item[2])
 	r.queue_free()
 	for k in 12:

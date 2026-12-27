@@ -42,7 +42,10 @@ func story_art(x,y):
 		centered(x+37,y+165+j*26,526,lines[j+1],15,ICE if j==0 else "ffffff")
 	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","У расплава нажми «Вода» на доле 1 или 5. Память по желанию."][chapter],13,c)
 	action("begin",x+304,y+273,227,"В путь  ›",true)
-	action("home",x+69,y+273,215,"В меню")
+	if chapter==2 and not FileAccess.file_exists(SAVES[2]):
+		action("recover_lift",x+69,y+273,215,"Вернуть Ф и М")
+	else:
+		action("home",x+69,y+273,215,"В меню")
 
 var practice := false
 var screen := "home"
@@ -225,6 +228,19 @@ func select_action(key):
 		music.freeze_audio()
 		listening_saved = false
 	match key:
+		"recover_lift":
+			if chapter==2 and not FileAccess.file_exists(SAVES[2]):
+				show_page("recover")
+		"restore_lift":
+			if chapter==2 and not FileAccess.file_exists(SAVES[2]):
+				var state := ConfigFile.new()
+				state.set_value("r","home",Vector2i(3400,3))
+				state.set_value("r","flags",3)
+				if state.save(SAVES[2])==OK:
+					enter_chapter()
+				else:
+					notice = "Не удалось записать точку возврата"
+					queue_redraw()
 		"begin":
 			enter_chapter()
 		"story":
@@ -380,6 +396,12 @@ func _draw():
 			for i in 3:
 				action("story"+str(i),x+79,y+86+54*i,442,WORLDS[i]+"   /   "+STORY[i][0])
 			action("home",x+180,y+266,240,"В меню")
+		"recover":
+			centered(x,y+100,600,"Возврат к лифту",24,MINT)
+			centered(x,y+142,600,"Робот начнёт на ярусе «Шлаки» с формой и металлом.",16,ICE)
+			centered(x,y+174,600,"Время, попытки и фрагменты памяти начнутся с нуля.",14,ICE)
+			action("story2",x+70,y+211,220,"Отмена")
+			action("restore_lift",x+310,y+211,220,"К лифту",true)
 		"confirm":
 			centered(x,y+116,600,"Начать заново?",24,ICE)
 			centered(x,y+155,600,"Сбросится только маршрут Ремцеха.",15,"ffffff")

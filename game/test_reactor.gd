@@ -20,6 +20,10 @@ func go(x:int):
 			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
 			continue
 		var wait := false
+		if r.has_method("can_start"):
+			for crossing in r.CROSSINGS:
+				var gap:float = (crossing[1]-px)*d
+				if crossing[0]==r.row and gap>101 and gap<124 and not r.can_start(crossing): wait = true
 		for p in r.TRAPS:
 			if p[0]!=r.row: continue
 			var ahead:float = (p[1]-px)*d
@@ -50,7 +54,7 @@ func use(x:int):
 		await step()
 		if r.task and floori(r.beat)==r.pattern()[r.hits]:
 			r.touch(8,r.get_viewport_rect().size/2+Vector2(0,35),true)
-		if r.ride_to<0 and not r.task: break
+		if r.ride_to<0 and not r.task and not (r.world_id==5 and r.waiting): break
 	for k in 4: await step()
 	print("Station ",x," row ",r.row," flags ",r.flags)
 

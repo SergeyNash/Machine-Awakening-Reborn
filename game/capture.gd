@@ -16,46 +16,27 @@ func capture():
 	root.add_child(room)
 	room.set_physics_process(false)
 	await shot(room,"")
-	room.story_open(3)
+	room.story_open(4)
 	await shot(room,"-story")
 	room.queue_free()
 	await process_frame
-	var r = load("res://foundry.tscn").instantiate()
-	r.store_path = "user://capture-foundry.cfg"
+	var r = load("res://tides.tscn").instantiate()
+	r.store_path = "user://capture-tides.cfg"
 	root.add_child(r)
 	r.set_physics_process(false)
 	r.music.freeze_audio()
 	r.elapsed = 3.2
-	r.home = Vector2i(1384,1)
-	r.restore()
-	r.view = r.focus()
-	r.scroll = r.view.x
-	r.bot.velocity.y = 1
-	for k in 6:
-		await physics_frame
-		r.bot.velocity.y = 10
-		r.bot.move_and_slide()
-	for b in [3.3,4.2]:
-		r.beat = b
-		await shot(r,"-wait" if b<4 else "-water")
-	r.queue_free()
-	await process_frame
-	r = load("res://train.tscn").instantiate()
-	r.store_path = "user://capture-train.cfg"
-	root.add_child(r)
-	r.set_physics_process(false)
-	r.music.freeze_audio()
-	r.beat = 1.2
-	r.elapsed = 3.2
-	r.distance = 983
-	for item in [[885,0,"-roof"],[650,1,"-inside"],[4180,1,"-cab"],[2690,2,"-pump"],[1970,1,"-map"]]:
+	for item in [[1000,1,1,"-low"],[1000,1,9,"-high"],[1770,0,9,"-dock"],[2320,0,9,"-light"],[1560,1,5,"-jet"],[2440,2,2,"-map"]]:
 		r.home = Vector2i(item[0],item[1])
 		r.restore()
 		r.view = r.focus()
 		r.scroll = r.view.x
-		r.map_open = item[2]=="-map"
-		r.flags = 7 if item[2]=="-cab" else 1
-		await shot(r,item[2])
+		r.music.cursor = item[2]
+		r.music.phase = 0.25
+		r.beat = fposmod(item[2]+0.25,8)
+		r.sync_floats()
+		r.map_open = item[3]=="-map"
+		await shot(r,item[3])
 	r.queue_free()
 	for k in 12:
 		await process_frame

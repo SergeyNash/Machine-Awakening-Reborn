@@ -439,6 +439,7 @@ func landscape(s):
 		for k in [-54,54]:
 			beam(x+k,y,6,HEIGHT,"304665")
 			for j in 11: box(x+k,y+20+j*29,5,10,"42fffe92")
+		if draw_lift(x,y): continue
 		var moving := ride_to>=0 and bot.position.x==x
 		if moving: tower.cabin(self,x,bot.position.y+15,ride_to<row,true)
 		else:
@@ -452,6 +453,7 @@ func landscape(s):
 		alloy(x-19,y-304,38,h)
 		for i in range(0,h-14,24): lamp(x-14,y-300+i,28,MINT if open else RED)
 		if w[2]: sign_at(x,y-152,"Открыто" if open else "Нужен "+symbols[w[2]],MINT if open else GOLD,112)
+	draw_water(s)
 	for p in TRAPS:
 		if absf(floor_at(p[0])-view.y-230)<340 and p[1]>view.x-80 and p[1]<view.x+s.x+80: trap_art(p)
 	for n in NODES:
@@ -566,3 +568,9 @@ func draw_special(_p:Vector2)->bool:
 
 func location_text()->String:
 	return str(BOUNDS.size()-row)+" • "+NAMES_R[row]
+
+func draw_lift(_x,_y)->bool:
+	return false
+
+func draw_water(_s):
+	pass

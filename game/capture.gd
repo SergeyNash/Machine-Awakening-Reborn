@@ -16,27 +16,33 @@ func capture():
 	root.add_child(room)
 	room.set_physics_process(false)
 	await shot(room,"")
-	room.story_open(5)
+	room.story_open(6)
 	await shot(room,"-story")
 	room.queue_free()
 	await process_frame
-	for item in [["prism",1030,1,0,"-mirror"],["prism",2440,0,1,"-ruby"],["prism",2500,2,4,"-map"],["reactor",240,2,8,"-core"],["foundry",2350,2,4,"-forge"],["tides",2750,4,0,"-dive"],["tides",730,4,2,"-drain"],["train",3900,1,0,"-train"]]:
-		var r = load("res://"+item[0]+".tscn").instantiate()
-		r.store_path = "user://capture-"+item[0]+".cfg"
+	for item in [[1050,1,1.2,"-arc"],[1050,1,4.0,"-run"],[1480,1,0.6,"-magnet"],[3410,0,1.0,"-antenna"],[2360,2,3.8,"-map"],[3310,2,0.5,"-ground"],[4270,2,2.4,"-door"]]:
+		var r = load("res://surge.tscn").instantiate()
+		r.store_path = "user://capture-surge.cfg"
 		root.add_child(r)
 		r.set_physics_process(false)
 		r.music.freeze_audio()
-		r.home = Vector2i(item[1],item[2])
+		r.home = Vector2i(item[0],item[1])
 		r.restore()
+		if item[3]=="-magnet":
+			r.ride_to = 0
+			r.travel = 0.5
+			r.bot.position.y -= r.HEIGHT/2
 		r.view = r.focus()
 		r.scroll = r.view.x
 		r.elapsed = 3.2
-		r.beat = 1.2
-		r.flags = item[3]*2-1 if item[3] else 0
-		r.last_node = item[3]
-		r.switch_time = 2.68
-		r.map_open = item[4]=="-map"
-		await shot(r,item[4])
+		r.beat = item[2]
+		r.flags = 7 if item[3] in ["-ground","-door"] else 3 if item[3]=="-map" else 0
+		if item[3]=="-antenna":
+			r.last_node = 1
+			r.flags = 1
+			r.switch_time = 2.8
+		r.map_open = item[3]=="-map"
+		await shot(r,item[3])
 		r.queue_free()
 		await process_frame
 	for k in 12:

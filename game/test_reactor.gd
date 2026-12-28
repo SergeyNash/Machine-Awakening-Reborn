@@ -20,6 +20,17 @@ func go(x:int):
 			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
 			continue
 		var wait := false
+		if r.world_id==7:
+			for field in r.FIELDS:
+				if field[0]!=r.row: continue
+				var gap:float = (field[1]-px)*d
+				if gap<82 or gap>115: continue
+				if r.contact()>=0:
+					wait = true
+					r.touch(7,r.controls()[2]-Vector2(101,0),true)
+				elif field[1]<3420 or field[0]!=2:
+					var phase := fposmod(r.beat+field[2],8)
+					if phase<3.35 or phase>5.1: wait = true
 		if r.world_id==6 and r.nearby()>=0 and r.bot.is_on_floor(): r.interact()
 		if r.has_method("can_start"):
 			for crossing in r.CROSSINGS:
@@ -52,6 +63,8 @@ func use(x:int):
 	await go(x)
 	r.touch(7,r.controls()[2]-Vector2(101,0),true)
 	for i in 430:
+		if r.world_id==7 and r.magnetic() and r.travel>=0.5 and not r.flipped and r.ready_now():
+			r.touch(7,r.controls()[2]-Vector2(101,0),true)
 		await step()
 		if r.task and floori(r.beat)==r.pattern()[r.hits]:
 			r.touch(8,r.get_viewport_rect().size/2+Vector2(0,35),true)

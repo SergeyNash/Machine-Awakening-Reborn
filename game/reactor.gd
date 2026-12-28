@@ -267,7 +267,7 @@ func _physics_process(dt):
 	cooldown = maxf(0,cooldown-dt)
 	terrain.update(self,bot.position,get_viewport_rect().size)
 	if ride_to>=0:
-		travel = minf(1,travel+dt/1.5)
+		travel = advance_ride(dt)
 		bot.position.y = lerpf(floor_at(row),floor_at(ride_to),smoothstep(0,1,travel))-15
 		if travel>=1:
 			row = ride_to
@@ -682,7 +682,7 @@ func draw_activation():
 	for n in NODES:
 		if n[2]==last_node: point=n
 	var p := Vector2(point[0],floor_at(point[1])-(123 if last_node==8 else 84))-view.round()
-	var c:String = [MINT,MINT,"7cfff1","ffad38","8cefff","53e9ff","ff94f7"][world_id]
+	var c:String = [MINT,MINT,"7cfff1","ffad38","8cefff","53e9ff","ff94f7","c7ff61"][world_id]
 	discharge(p,t,c)
 	var power := smoothstep(0,1.1,t)
 	match world_id:
@@ -707,3 +707,6 @@ func draw_activation():
 			for i in 7:
 				var dir := Vector2(410,0).rotated(-0.9+power*0.72+i*0.08)
 				draw_line(p,p+dir,Color(COLORS[i%5],0.65*(1-power)),6)
+
+func advance_ride(dt:float)->float:
+	return minf(1,travel+dt/1.5)

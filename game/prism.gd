@@ -88,25 +88,46 @@ func walk(dt):
 			bot.position.x = m[1]+(33 if x>m[1] else -33)
 			bot.velocity.x = 0
 
-func skyline(s,y0):
+# All crystals on one depth plane share the same facets. Bake them once.
+var facets:Array[ImageTexture] = []
+var horizon:ImageTexture
+
+func prepare_sky():
+	var gradient := Image.create(1,64,false,Image.FORMAT_RGBA8)
+	for i in 64:
+		gradient.set_pixel(0,i,Color("120831").lerp(Color("994493"),i/64.0))
+	horizon = ImageTexture.create_from_image(gradient)
+	for j in 2:
+		var img := Image.create(104,240,false,Image.FORMAT_RGBA8)
+		img.fill(Color.TRANSPARENT)
+		var left := Color("9966df88" if j==0 else "384693")
+		var right := Color("66dfff77" if j==0 else "272460")
+		for y in range(1,240):
+			var t := y/240.0
+			var x0 := roundi(56-55*t)
+			var x1 := roundi(56+47*t)
+			var m := roundi(56+10*t/0.45)
+			var l := m if t<0.45 else roundi(66-65*(t-0.45)/0.55)
+			var r := m if t<0.45 else roundi(66+37*(t-0.45)/0.55)
+			if l>x0: img.fill_rect(Rect2i(x0,y,l-x0,1),left)
+			if x1>r: img.fill_rect(Rect2i(r,y,x1-r,1),right)
+			if r>l: img.fill_rect(Rect2i(l,y,r-l,1),Color("1c144d"))
+			if t<0.45: img.set_pixel(m,y,Color("d8eaff94"))
+		facets.append(ImageTexture.create_from_image(img))
+
+func skyline(s,_y0):
 	draw_set_transform(Vector2.ZERO)
-	for i in 32:
-		draw_rect(Rect2(0,i*s.y/32,s.x,s.y/32+1),Color("120831").lerp(Color("994493"),i/32.0))
+	if facets.is_empty(): prepare_sky()
+	draw_texture_rect(horizon,Rect2(Vector2.ZERO,s),false)
 	for j in 2:
 		for i in 14:
 			var x := fposmod(i*113-scroll*(0.1+j*0.2),s.x+200)-100
+			if x< -49 or x>s.x+56: continue
 			var h:int = 110+(i*79+j*18)%210
-			var a := Vector2(x,s.y-h)
-			var b := Vector2(x-55,s.y)
-			var d := Vector2(x+47,s.y)
-			var mid := Vector2(x+10,s.y-0.55*h)
-			draw_colored_polygon(PackedVector2Array([a,b,mid]),Color("9966df88" if j==0 else "384693"))
-			draw_colored_polygon(PackedVector2Array([a,d,mid]),Color("66dfff77" if j==0 else "272460"))
-			draw_colored_polygon(PackedVector2Array([b,d,mid]),Color("1c144d"))
-			draw_line(a,mid,Color("d8eaff94"),1)
-	for i in 68:
+			draw_texture_rect(facets[j],Rect2(x-56,s.y-h,104,h),false)
+	for i in (48 if fx else 16):
 		var star := Vector2(fposmod(i*131-scroll*0.3,s.x),fposmod(i*77-elapsed*6,s.y))
-		draw_circle(star,1+i%2,Color("fff0ffc2"))
+		box(star.x,star.y,2+i%2,2+i%2,"fff0ffc2")
 
 func draw_water(s):
 	for i in MIRRORS.size():

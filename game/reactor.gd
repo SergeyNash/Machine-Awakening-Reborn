@@ -131,10 +131,21 @@ func pattern()->Array:
 		4: return [0,3,6]
 	return [0,2,5,7]
 
+# Retain a short, bounded grace period only for the exact cue shown to the player.
+var shown_at := -1000
+var shown_task := 0
+var shown_index := -1
+
 func pulse():
 	var target:int = pattern()[hits]
-	var delta := absf(fposmod(beat-target+4,8)-4)
-	if delta>0.56:
+	var tablet_panel := world_id in [4,6]
+	if tablet_panel:
+		music.tick()
+		beat = fposmod(music.cursor+music.phase,8)
+	var delta := fposmod(beat-target+4,8)-4
+	var late := tablet_panel and delta>0.56 and delta<=0.80 and shown_task==task and shown_index==hits and Time.get_ticks_msec()-shown_at<=100
+	shown_index = -1
+	if absf(delta)>0.56 and not late:
 		hits = 0
 		missed = true
 		return
@@ -172,6 +183,7 @@ func interact():
 			duration = 5
 		else:
 			task = id
+			shown_index = -1
 			hits = 0
 			missed = false
 			held.clear()
@@ -417,6 +429,7 @@ func landscape(s):
 				for j in 10:
 					box(x+28+j*29,y-fposmod(elapsed*(8+j)+j*175,260),2,3,c+"a0")
 		for edge in BOUNDS[n]:
+			if edge<view.x-44 or edge>view.x+s.x+44: continue
 			beam(edge-10,y-302,20,303,"374769")
 			for j in 9: lamp(edge-6,y-18-j*29,12,c)
 	for rect in LEDGES:
@@ -441,6 +454,7 @@ func landscape(s):
 		var x:int = p[0]
 		if x<view.x-80 or x>view.x+s.x+80: continue
 		var y := floor_at(p[1])
+		if y+HEIGHT<view.y-38 or y>view.y+s.y+120: continue
 		for k in [-54,54]:
 			beam(x+k,y,6,HEIGHT,"304665")
 			for j in 11: box(x+k,y+20+j*29,5,10,"42fffe92")
@@ -453,6 +467,7 @@ func landscape(s):
 	for w in WALLS:
 		var y := floor_at(w[1])
 		var x:int = w[0]
+		if x<view.x-78 or x>view.x+s.x+78 or y<view.y-12 or y>view.y+s.y+310: continue
 		var open := bool(flags&w[2])
 		var h := 103 if open else 304
 		alloy(x-19,y-304,38,h)
@@ -507,7 +522,7 @@ func diagram(s):
 	draw_set_transform(Vector2.ZERO)
 
 func rhythm(s):
-	box(0,0,s.x,s.y,"03091ddf")
+	if world_id not in [4,6]: box(0,0,s.x,s.y,"03091ddf")
 	draw_set_transform(s/2)
 	plate(Rect2(-242,-139,484,278),"06162afc",MINT,16)
 	centered(-220,-105,440,"СИНХРОНИЗАЦИЯ   •   "+str(hits)+" / "+str(pattern().size()),16,MINT)
@@ -520,6 +535,10 @@ func rhythm(s):
 		centered(x,-33,44,str(i+1),18,ICE if j<0 else INK)
 		if floori(beat)==i: box(x,-15,44,4,"ffffff")
 	var ready := absf(fposmod(beat-pattern()[hits]+4,8)-4)<=0.56
+	if world_id in [4,6]:
+		shown_index = hits if ready else -1
+		shown_task = task
+		shown_at = Time.get_ticks_msec()
 	plate(Rect2(-175,0,350,70),GOLD if ready else INK,GOLD)
 	centered(-175,43,350,"ЖМИ" if ready else "Жди долю "+str(pattern()[hits]+1),23,INK if ready else GOLD)
 	centered(-90,105,180,"Закрыть",15,ICE)
@@ -527,6 +546,12 @@ func rhythm(s):
 
 func _draw():
 	var s := get_viewport_rect().size
+	# No world submission behind the opaque console on the two expensive stages.
+	if task and world_id in [4,6] and not stopped and not map_open:
+		draw_set_transform(Vector2.ZERO)
+		box(0,0,s.x,s.y,INK)
+		rhythm(s)
+		return
 	landscape(s)
 	draw_activation()
 	if stopped:
@@ -760,3 +785,27 @@ func train_art(p):
 	box(x-65,y-120,130,4,"061324")
 	box(x-65,y-120,130*(1-t/8),4,c)
 
+
+# Reuse one brushed metal detail strip instead of hundreds of per-frame rectangles.
+var brushed:ImageTexture
+func alloy(x,y,w,h):
+	if world_id not in [4,6]:
+		super.alloy(x,y,w,h)
+		return
+	if brushed==null:
+		var img := Image.create(768,20,false,Image.FORMAT_RGBA8)
+		img.fill(Color("345477"))
+		for k in range(4,764,6):
+			var n := (k*17)%19
+			img.fill_rect(Rect2i(k,3,2+n%4,14),Color("405e85" if n%2 else "2a4567"))
+			img.fill_rect(Rect2i(k,2+n%15,2,1),Color("7196ad"))
+		for j in [0,1,3,16,18]:
+			img.fill_rect(Rect2i(0,j,768,1),Color("8caeca" if j==1 else "203153"))
+		brushed = ImageTexture.create_from_image(img)
+	box(x-1,y-1,w+2,h+2,"030817")
+	draw_texture_rect_region(brushed,Rect2(x,y,w,h),Rect2(0,0,w,20))
+	patina(x,y,w,h)
+	for u in [x+3,x+w-6]:
+		for v in [y+3,y+h-6]:
+			box(u,v,3,3,"081329")
+			box(u,v,2,1,"b0d0e9")

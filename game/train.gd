@@ -83,16 +83,17 @@ func tunnel(s):
 		var x := fposmod(i*129-distance*(1.3+i%3),s.x+130)-130
 		box(x,14+i*12,32+i%5*20,1,"a6d9fd44")
 
-func car_body(i:int,n:int):
+func car_body(i:int,n:int,s):
 	var left := i*CAR+48
 	var y := floor_at(n)
 	var c:String = COLORS[n]
 	var w:int = mini(CAR-96,BOUNDS[n][1]-left)
 	if w<10: return
-	if n==1:
+	if n==1 and y-306<view.y+s.y:
 		box(left,y-306,w,306,"05172ab5")
 		for j in 5:
 			var x := left+14+j*130
+			if x+132<view.x or x>view.x+s.x: continue
 			plate(Rect2(x,y-161,111,85),"1326315a","628ca6",10)
 			box(x+3,y-151,105,4,"93f9ff")
 			box(x+7,y-87,97,5,"093143")
@@ -102,23 +103,28 @@ func car_body(i:int,n:int):
 			box(x+6,y-66,98,11,"355a7b")
 		alloy(left,y-246,w,30)
 		box(left,y-219,w,3,c)
-	elif n==2:
+	elif n==2 and y-270<view.y+s.y:
 		for j in 4:
 			var x := left+79+j*164
 			if x>left+w: break
+			if x+78<view.x or x-78>view.x+s.x: continue
 			chrome(x-9,y-270,18,187)
-			ring(Vector2(x,y-112),66,"7d91bb",distance/55)
+			if y-180>view.y+s.y or y-44<view.y: continue
+			wheel(Vector2(x,y-112))
 			draw_line(Vector2(x,y-112),Vector2(x+35*cos(distance/55),y-112+35*sin(distance/55)),Color("162b46"),10)
 		box(left,y-94,w,10,"354763")
 		box(left,y-91,w,2,"abace4")
-	else:
+	elif n==0:
 		for k in range(22,w-20,91):
+			if left+k+52<view.x or left+k>view.x+s.x: continue
 			box(left+k,y-29,52,29,"0a2236")
 			for j in 6: box(left+k+4+j*8,y-25,4,21,"3a5b74")
+	if y>view.y+s.y: return
 	box(left,y,w,106,"07162a")
 	alloy(left,y,w,21)
 	box(left,y,w,3,c)
 	for j in range(6,w-54,66):
+		if left+j+70<view.x or left+j-12>view.x+s.x: continue
 		box(left+j,y+24,60,35,"24425b")
 		box(left+j+5,y+29,50,24,"112435")
 		lamp(left+j+10,y+30,20,c)
@@ -168,11 +174,12 @@ func landscape(s):
 		if y<view.y-110 or y>view.y+s.y+310: continue
 		for i in 6:
 			if i*CAR>view.x+s.x or (i+1)*CAR<view.x: continue
-			car_body(i,n)
+			car_body(i,n,s)
 	for l in LINKS:
 		var x:int = l[0]
 		if absf(x-view.x-s.x/2)>s.x/2+85: continue
 		var y := floor_at(l[1])
+		if y+HEIGHT<view.y-40 or y>view.y+s.y+120: continue
 		for k in [-49,46]: chrome(x+k,y,5,HEIGHT)
 		if ride_to>=0 and bot.position.x==x:
 			tower.cabin(self,x,bot.position.y+15,ride_to<row,true)
@@ -182,18 +189,29 @@ func landscape(s):
 	for w in WALLS:
 		var x:int = w[0]
 		var y := floor_at(w[1])
+		if x<view.x-64 or x>view.x+s.x+64 or y<view.y or y>view.y+s.y+300: continue
 		var unlocked := bool(w[2]&flags)
 		var h := 82 if unlocked else 299
 		alloy(x-18,y-299,36,h)
 		for j in range(0,h-10,22): lamp(x-13,y-296+j,26,MINT if unlocked else RED)
 		if not unlocked: sign_at(x,y-112,"Нужен "+symbols[w[2]] if w[2] else "Обход",GOLD,96)
 	for p in TRAPS:
-		if absf(p[1]-view.x-s.x/2)<s.x/2+128: trap_art(p)
+		if view.y-12<=floor_at(p[0]) and floor_at(p[0])<=view.y+s.y+324 and absf(p[1]-view.x-s.x/2)<s.x/2+128: trap_art(p)
 	for n in NODES:
-		if absf(n[0]-view.x-s.x/2)<s.x/2+130: machine_at(n)
+		if view.y-12<=floor_at(n[1]) and floor_at(n[1])<=view.y+s.y+224 and absf(n[0]-view.x-s.x/2)<s.x/2+130: machine_at(n)
 	draw_set_transform((bot.position-view).round(),0,Vector2(face,1))
 	avatar()
 	draw_set_transform(Vector2.ZERO)
 
 func location_text()->String:
 	return "%02d • %s" % [1+floori(bot.position.x/CAR),NAMES_R[row]]
+
+func wheel(p:Vector2):
+	draw_circle(p,66,Color("080f24"))
+	draw_circle(p,62,Color("7d91bb"),false,5)
+	draw_circle(p,44,Color("456186"),false,3)
+	for j in 6:
+		var v := Vector2.from_angle(distance/55+j*TAU/6)
+		draw_line(p+v*15,p+v*56,Color("697b99"),6)
+	draw_circle(p,17,Color("7d91bb"))
+	draw_circle(p,10,Color("fffbe6"))

@@ -1,0 +1,60 @@
+extends SceneTree
+
+func _initialize():
+	run.call_deferred()
+
+func tap(r):
+	var e := InputEventScreenTouch.new()
+	e.position = root.get_visible_rect().size/2+Vector2(0,35)
+	e.index = 3
+	e.pressed = true
+	r._input(e)
+	e.pressed = false
+	r._input(e)
+
+func run():
+	for level in ["train","prism"]:
+		var r = load("res://"+level+".tscn").instantiate()
+		r.store_path = "user://console-test.cfg"
+		root.add_child(r)
+		r.set_physics_process(false)
+		r.music.freeze_audio()
+		r.task = 1
+		# Last visible cue is green. Audio advanced before the next physics update.
+		r.beat = 0.53
+		r.queue_redraw()
+		await process_frame
+		await process_frame
+		if r.shown_index!=0:
+			quit(101)
+			return
+		r.shown_at = Time.get_ticks_msec()-65
+		r.music.cursor = 0
+		r.music.phase = 0.72
+		tap(r)
+		if r.hits!=1 or r.missed:
+			quit(102)
+			return
+		# A stale green cue and an old physics beat must not give a free hit.
+		r.hits = 0
+		r.beat = 0.53
+		r.shown_index = 0
+		r.shown_at = Time.get_ticks_msec()-150
+		tap(r)
+		if r.hits!=0 or not r.missed:
+			quit(103)
+			return
+		# A correct touch is accepted even if the previous frame said wait.
+		r.beat = 7.1
+		r.music.phase = 0.04
+		tap(r)
+		if r.hits!=1 or r.missed:
+			quit(104)
+			return
+		r.queue_free()
+		await process_frame
+	for i in 12:
+		OS.delay_msec(20)
+		await process_frame
+	print("Console timing OK")
+	quit()

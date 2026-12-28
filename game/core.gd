@@ -56,11 +56,11 @@ func save_here(x:int):
 
 func objective()->String:
 	match flags&7:
-		0: return "Верни свет С и воду В"
+		0: return "Верни свет (С) и воду (В)"
 		1: return "Вода В • глубина"
 		2: return "Свет С • самый верх"
 		3: return "Подай ток Т • справа"
-	return "Вернись к Ядру Я • в центре"
+	return "Вернись к Ядру в центре"
 
 func mix_stage()->int:
 	if reboot>0: return 5
@@ -241,8 +241,8 @@ func rhythm(s):
 			draw_circle(Vector2(x+26,109),7,Color(INK if j<hits else c))
 		centered(x,142,53,str(i+1),17,INK if j>=0 and j<hits else c if j>=0 else "66748e")
 		if i==target: box(x+4,158,45,4,col)
-	centered(0,177,600,"Ремцех  +  город" if verse==2 else "Удары   "+str(hits)+" / "+str(seq.size()),14,col)
-	plate(Rect2(125,181,350,69),col if ready else INK,col,12)
+	centered(0,176,600,"Ремцех  +  город" if verse==2 else "Удары   "+str(hits)+" / "+str(seq.size()),14,col)
+	plate(Rect2(125,183,350,67),col if ready else INK,col,12)
 	centered(125,224,350,"ЖМИ" if ready else "Слушай…" if elapsed<release_time else "Жди долю "+str(target+1),23,INK if ready else col)
 	centered(210,282,180,"Отойти от пульта",15,ICE)
 	centered(0,336,600,"Пройденные части сохраняются",12,"99b4cf")
@@ -368,6 +368,8 @@ func dawn(s,t:float):
 		sign_at(center,46,DISTRICTS[z]+"   •   "+str(z+1)+" / 7",LIGHTS[z],200)
 		centered(0,s.y-24,s.x,"Сигнал принят. Передаём дальше.",16,ICE)
 	else:
+		for strip in 38:
+			box(0,strip*3,s.x,3,Color(0.03,0.04,0.13,0.72*(1.0-smoothstep(20,37,strip))))
 		centered(0,42,s.x,"ГОРОД ПРОСНУЛСЯ",27,"fff1c8")
 		centered(0,66,s.x,ending_line,15,"ffffff")
 		centered(0,s.y-43,s.x,"Восемь миров   •   Память Ядра  %d/2" % count_bits(flags&48),14,ICE)

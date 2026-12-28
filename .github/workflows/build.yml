@@ -59,6 +59,8 @@ jobs:
           grep -q "Prism OK" /tmp/prism.log
           timeout 240 godot --headless --path game --fixed-fps 60 -s test_surge.gd | tee /tmp/surge.log
           grep -q "Surge OK" /tmp/surge.log
+          timeout 300 godot --headless --path game --fixed-fps 60 -s test_core.gd | tee /tmp/core.log
+          grep -q "Core OK" /tmp/core.log
       - name: Render workshop
         continue-on-error: true
         run: |
@@ -102,16 +104,16 @@ jobs:
           cfg=$(find ~/.config/godot -name 'editor_settings-4*.tres' | head -1)
           sed -i '/^export\/android\//d' "$cfg"
           printf '\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$key" >> "$cfg"
-          godot --headless --path game --export-debug Android ../build/Reborn-0.17.1.apk
+          godot --headless --path game --export-debug Android ../build/Reborn-0.18.0.apk
           cd build
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs Reborn-0.17.1.apk | tee certificate.txt
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs Reborn-0.18.0.apk | tee certificate.txt
           grep -q "certificate SHA-256 digest" certificate.txt
-          sha256sum Reborn-0.17.1.apk > SHA256.txt
+          sha256sum Reborn-0.18.0.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Reborn-Android
           path: |
-            build/Reborn-0.17.1.apk
+            build/Reborn-0.18.0.apk
             build/SHA256.txt
             build/certificate.txt
       - id: hosting

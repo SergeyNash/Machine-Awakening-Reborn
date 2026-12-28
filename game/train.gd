@@ -45,26 +45,8 @@ func _physics_process(dt):
 		distance += dt*(230+count_bits(flags&7)*60)*(1-smoothstep(0,2.4,reboot))
 	super._physics_process(dt)
 
-func safe_start(p)->bool:
-	var t := fposmod(beat+p[3],8)
-	return t>=3.8 and t<4.35 if p[2]>=6 else t>=3 and t<4.25
-
-func tracks(p)->Array:
-	var t := fposmod(beat+p[3],8)
-	var result := []
-	for i in (2 if p[2]>=6 else 1):
-		var length := 1.65 if p[2]==7 else 2.45 if p[2]==6 else 3.0
-		var phase := t-i*(2.15 if p[2]==7 else 1.35)
-		if phase>=0 and phase<length:
-			result.append(p[1]+106-212*phase/length)
-	return result
-
 func moving_hit()->bool:
-	for p in TRAPS:
-		if p[0]!=row or p[2]<4: continue
-		for x in tracks(p):
-			if absf(bot.position.x-x)<24 and (p[2] in [4,6] or bot.position.y>floor_at(row)-45): return true
-	return false
+	return train_hit()
 
 func map_pos(x,n)->Vector2:
 	return Vector2(59+x*0.109,90+n*66)
@@ -149,37 +131,6 @@ func car_body(i:int,n:int):
 		for j in 3:
 			var a := Vector2(left-76+j*25,y+18)
 			draw_polyline(PackedVector2Array([a+Vector2(-6,4),a+Vector2(0,-3),a+Vector2(6,4)]),Color(AMBER),2)
-
-func trap_art(p):
-	if p[2]<4:
-		super.trap_art(p)
-		return
-	var x:int = p[1]
-	var y := floor_at(p[0])
-	var t := fposmod(beat+p[3],8)
-	var c := MINT if safe_start(p) else RED if t<(3.8 if p[2]>=6 else 3.0) else GOLD
-	var high:bool = p[2] in [4,6]
-	for j in range(-108,108,18): box(x+j,y-4,10,4,c)
-	for dx in [-110,110]:
-		box(x+dx,y-50,3,48,c+"88")
-		glow(x+dx,y-24,28,c+"99")
-	if p[2]>=6:
-		for i in 2:
-			lamp(x-24+27*i,y-111,21,GOLD if t<i*(2.15 if high==false else 1.35) or t>6.5 else c)
-	for bx in tracks(p):
-		if high:
-			chrome(bx-14,y-290,28,277)
-			for k in 9: box(bx-13,y-25-k*25,26,10,"ff4629")
-			alloy(bx-19,y-27,38,19)
-			lamp(bx-15,y-15,30,RED)
-		else:
-			glow(bx,y-17,50,"ff542daa")
-			box(bx,y-19,51,5,"ff8635")
-			draw_colored_polygon(PackedVector2Array([Vector2(bx-15,y-16),Vector2(bx+11,y-26),Vector2(bx+11,y-6)]),Color("fff6bb"))
-	var hint := "БЕГИ" if c==MINT else "ЖДИ"
-	sign_at(x,y-127,("БАЛКА" if high else "ЗАЛП")+(" ×2 " if p[2]>=6 else " • ")+hint,c,146)
-	box(x-65,y-120,130,4,"061324")
-	box(x-65,y-120,130*(1-t/8),4,c)
 
 func machine_at(n):
 	if n[2]>8:

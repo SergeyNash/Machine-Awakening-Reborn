@@ -2,9 +2,9 @@ extends "res://reactor.gd"
 
 const LIME = "caff59"
 const ARC = "8dfaff"
-const MAGNETS = [1480,3970,1990,3730,2710]
+var MAGNETS = [1480,3970,1990,3730,2710]
 # Each pair of pylons shares one discharge. The last field needs a ground contact.
-const FIELDS = [[1,1180,0],[0,2160,2],[0,2980,6],[1,3520,4],[2,1950,3],[3,1580,5],[4,2460,0],[4,3320,4],[3,3150,2],[2,3420,0],[2,3920,4]]
+var FIELDS = [[1,1180,0],[0,2160,2],[0,2980,6],[1,3520,4],[2,1950,3],[3,1580,5],[4,2460,0],[4,3320,4],[3,3150,2],[2,3420,0],[2,3920,4]]
 var flipped := false
 var grounded := -1
 var flash := -10.0

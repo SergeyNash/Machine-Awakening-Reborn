@@ -20,7 +20,7 @@ func go(x:int):
 			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
 			continue
 		var wait := false
-		if r.world_id==7:
+		if r.world_id in [7,8]:
 			for field in r.FIELDS:
 				if field[0]!=r.row: continue
 				var gap:float = (field[1]-px)*d
@@ -62,8 +62,8 @@ func go(x:int):
 func use(x:int):
 	await go(x)
 	r.touch(7,r.controls()[2]-Vector2(101,0),true)
-	for i in 430:
-		if r.world_id==7 and r.magnetic() and r.travel>=0.5 and not r.flipped and r.ready_now():
+	for i in (1900 if r.world_id==8 else 430):
+		if r.world_id in [7,8] and r.magnetic() and r.travel>=0.5 and not r.flipped and r.ready_now():
 			r.touch(7,r.controls()[2]-Vector2(101,0),true)
 		await step()
 		if r.task and floori(r.beat)==r.pattern()[r.hits]:

@@ -256,7 +256,7 @@ func _physics_process(dt):
 	elapsed += dt
 	play_time += dt
 	music.tick()
-	music.arrange(2+count_bits(flags&7),dt)
+	music.arrange(mix_stage(),dt)
 	beat = fposmod(music.cursor+music.phase,8)
 	duration = maxf(0,duration-dt)
 	if reboot>0:
@@ -358,6 +358,9 @@ func machine_at(n):
 	sign_at(x,y-150 if radius==46 else y-162,n[3],c,160)
 
 func trap_art(p):
+	if p[2]>=4:
+		train_art(p)
+		return
 	var x:int = p[1]
 	var y := floor_at(p[0])
 	var t := fposmod(beat+p[3],8)
@@ -682,7 +685,7 @@ func draw_activation():
 	for n in NODES:
 		if n[2]==last_node: point=n
 	var p := Vector2(point[0],floor_at(point[1])-(123 if last_node==8 else 84))-view.round()
-	var c:String = [MINT,MINT,"7cfff1","ffad38","8cefff","53e9ff","ff94f7","c7ff61"][world_id]
+	var c:String = [MINT,MINT,"7cfff1","ffad38","8cefff","53e9ff","ff94f7","c7ff61","ffc46b"][world_id]
 	discharge(p,t,c)
 	var power := smoothstep(0,1.1,t)
 	match world_id:
@@ -710,3 +713,57 @@ func draw_activation():
 
 func advance_ride(dt:float)->float:
 	return minf(1,travel+dt/1.5)
+
+
+func mix_stage()->int:
+	return 2+count_bits(flags&7)
+
+func safe_start(p)->bool:
+	var t := fposmod(beat+p[3],8)
+	return t>=3.8 and t<4.35 if p[2]>=6 else t>=3 and t<4.25
+
+func tracks(p)->Array:
+	var t := fposmod(beat+p[3],8)
+	var result := []
+	for i in (2 if p[2]>=6 else 1):
+		var length := 1.65 if p[2]==7 else 2.45 if p[2]==6 else 3.0
+		var phase := t-i*(2.15 if p[2]==7 else 1.35)
+		if phase>=0 and phase<length:
+			result.append(p[1]+106-212*phase/length)
+	return result
+
+func train_hit()->bool:
+	for p in TRAPS:
+		if p[0]!=row or p[2]<4: continue
+		for x in tracks(p):
+			if absf(bot.position.x-x)<24 and (p[2] in [4,6] or bot.position.y>floor_at(row)-45): return true
+	return false
+
+func train_art(p):
+	var x:int = p[1]
+	var y := floor_at(p[0])
+	var t := fposmod(beat+p[3],8)
+	var c := MINT if safe_start(p) else RED if t<(3.8 if p[2]>=6 else 3.0) else GOLD
+	var high:bool = p[2] in [4,6]
+	for j in range(-108,108,18): box(x+j,y-4,10,4,c)
+	for dx in [-110,110]:
+		box(x+dx,y-50,3,48,c+"88")
+		glow(x+dx,y-24,28,c+"99")
+	if p[2]>=6:
+		for i in 2:
+			lamp(x-24+27*i,y-111,21,GOLD if t<i*(2.15 if high==false else 1.35) or t>6.5 else c)
+	for bx in tracks(p):
+		if high:
+			chrome(bx-14,y-290,28,277)
+			for k in 9: box(bx-13,y-25-k*25,26,10,"ff4629")
+			alloy(bx-19,y-27,38,19)
+			lamp(bx-15,y-15,30,RED)
+		else:
+			glow(bx,y-17,50,"ff542daa")
+			box(bx,y-19,51,5,"ff8635")
+			draw_colored_polygon(PackedVector2Array([Vector2(bx-15,y-16),Vector2(bx+11,y-26),Vector2(bx+11,y-6)]),Color("fff6bb"))
+	var hint := "БЕГИ" if c==MINT else "ЖДИ"
+	sign_at(x,y-127,("БАЛКА" if high else "ЗАЛП")+(" ×2 " if p[2]>=6 else " • ")+hint,c,146)
+	box(x-65,y-120,130,4,"061324")
+	box(x-65,y-120,130*(1-t/8),4,c)
+

@@ -143,6 +143,8 @@ func pulse():
 	sound.pitch_scale = 1+0.18*hits
 	sound.play()
 	if hits<pattern().size(): return
+	last_node = task
+	switch_time = elapsed
 	flags |= task
 	save_here(roundi(bot.position.x))
 	say(messages[task])
@@ -281,9 +283,9 @@ func walk(dt):
 	if d: face = d
 	steer(d,dt)
 	grace = 0.09 if bot.is_on_floor() else grace-dt
-	bot.velocity.y += 970*dt
+	bot.velocity.y += (480 if submerged() else 970)*dt
 	if jump>0 and grace>0:
-		bot.velocity.y = -385
+		bot.velocity.y = -325 if submerged() else -385
 		jump = 0
 		grace = 0
 		sound.play()
@@ -348,7 +350,7 @@ func machine_at(n):
 		for j in 6:
 			lamp(edge-6,y-28-j*30,12,c if on or beat>j else "355275")
 		draw_line(p,Vector2(edge,y-16),Color("354465"),14)
-	ring(p,radius,c,elapsed*(0.6 if on else 0.13)+reboot)
+	ring(p,radius,c,elapsed*(0.6 if on else 0.13)+reboot+spin_up(n[2]))
 	if n[2]==8:
 		draw_arc(p,76,-PI/2,-PI/2+TAU*(0.01+0.98*minf(1,reboot/2)),72,Color(MINT),4)
 	alloy(x-40,y-28,80,28)
@@ -523,6 +525,7 @@ func rhythm(s):
 func _draw():
 	var s := get_viewport_rect().size
 	landscape(s)
+	draw_activation()
 	if stopped:
 		selection(s)
 		return
@@ -533,6 +536,7 @@ func _draw():
 		rhythm(s)
 		return
 	if reboot>0:
+		if reboot<1.75: return
 		box(0,0,s.x,s.y,Color(0.23,1,0.92,0.42*exp(-reboot)))
 		plate(Rect2(s.x/2-210,60,420,193),INK,MINT)
 		centered(s.x/2-200,98,400,messages[8],24,MINT)
@@ -660,3 +664,46 @@ func draw_navigation(cx):
 	if ride_to<0:
 		plate(Rect2(cx-134,58,268,20),"041329f5","795f33",4)
 		centered(cx-133,73,266,guidance(target),13,GOLD)
+
+
+func submerged()->bool:
+	return false
+
+var last_node := 0
+
+func spin_up(id)->float:
+	if id!=last_node: return 0
+	return TAU*smoothstep(0,1.5,elapsed-switch_time)
+
+func draw_activation():
+	var t := elapsed-switch_time
+	if last_node==0 or t>1.65: return
+	var point:Array = NODES[0]
+	for n in NODES:
+		if n[2]==last_node: point=n
+	var p := Vector2(point[0],floor_at(point[1])-(123 if last_node==8 else 84))-view.round()
+	var c:String = [MINT,MINT,"7cfff1","ffad38","8cefff","53e9ff","ff94f7"][world_id]
+	discharge(p,t,c)
+	var power := smoothstep(0,1.1,t)
+	match world_id:
+		2:
+			for side in [-1,1]:
+				for i in 9:
+					if i>power*9: break
+					var a := p+Vector2(side*(56+i*29),66)
+					lamp(a.x,a.y,22,MINT)
+		3:
+			if last_node==4:
+				box(p.x-5,p.y-78,10,78*minf(t*3,1),"ffda62")
+				for k in 12:
+					var v := Vector2(1,0).rotated(k*TAU/12+power*PI)
+					draw_line(p+v*23*power,p+v*32*power,Color("ffcd52"),9)
+				draw_arc(p,20*power,0,TAU,48,Color("fff2ad"),13)
+		4:
+			for i in 17:
+				var pos := Vector2(fposmod(i*113-650*t*t,get_viewport_rect().size.x),83+i*9)
+				draw_line(pos,pos+Vector2(75*power,0),Color(0.6,0.94,1,0.55*(1-power)),2)
+		5,6:
+			for i in 7:
+				var dir := Vector2(410,0).rotated(-0.9+power*0.72+i*0.08)
+				draw_line(p,p+dir,Color(COLORS[i%5],0.65*(1-power)),6)

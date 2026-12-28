@@ -110,6 +110,8 @@ func update_press():
 				duo_changed()
 			else:
 				active = draft
+			switch_time = elapsed
+			switch_point = Vector2(console_x(),218+deck(console_x()))
 			pending = false
 			panel = false
 			music.change(active,duo)
@@ -675,6 +677,9 @@ func _draw():
 	if cooldown<0.24:
 		shadows()
 	particles()
+	if elapsed-switch_time<1.65:
+		draw_set_transform(Vector2(-roundf(scroll),y0))
+		discharge(switch_point,elapsed-switch_time,MINT)
 	if panel:
 		draw_set_transform(bot.position*0.75+Vector2(s.x*0.5-focus,8),0,Vector2(face*0.75,0.75))
 	else:
@@ -1351,7 +1356,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.15.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.16.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1621,3 +1626,28 @@ func mixer_hud(x,y):
 		var r := pause_action(i)
 		plate(r,GOLD if i==2 else "092838",ICE)
 		centered(r.position.x,r.position.y+28,r.size.x,["Сбросить","Назад","Продолжить"][i],14,INK if i==2 else ICE)
+
+var switch_time := -10.0
+var switch_point := Vector2.ZERO
+
+func discharge(origin:Vector2,t:float,c:String):
+	if t<0 or t>1.65: return
+	var energy := 1.0-smoothstep(0.08,1.65,t)
+	glow(origin.x,origin.y,150*energy,Color(c,energy))
+	draw_circle(origin,22*exp(-7*t),Color(1,1,1,energy))
+	for i in 2:
+		var age := t-i*0.16
+		if age<0: continue
+		var r := 18+120*(1-exp(-2.2*age))
+		draw_arc(origin,r,0,TAU,64,Color(c,energy*0.85),1+3*energy)
+	for side in [-1,1]:
+		var a := origin+Vector2(0,39)
+		var b := a+Vector2(side*minf(410,410*t),0)
+		draw_line(a,b,Color(c,energy*0.72),4)
+		glow(b.x,b.y,42,Color(c,energy))
+		draw_circle(b,5*energy,Color.WHITE)
+	if not fx: return
+	for i in 34:
+		var v := Vector2(70+i*59%167,0).rotated(i*2.4)
+		var pt := origin+v*t+Vector2(0,121*t*t)
+		draw_line(pt,pt+(v+Vector2(0,242*t))*0.044,Color(c if i%3 else "fffacf",energy),2)

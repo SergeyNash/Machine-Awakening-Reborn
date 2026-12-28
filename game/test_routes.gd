@@ -1,7 +1,7 @@
 extends SceneTree
 
 func _initialize():
-	for world in ["reactor","foundry","train","tides"]:
+	for world in ["reactor","foundry","train","tides","prism"]:
 		var room = load("res://"+world+".tscn").instantiate()
 		for state in [0,1,2,3,7]:
 			room.flags = state

@@ -137,6 +137,8 @@ func _physics_process(dt):
 			duration = 0
 	if waiting: held.clear()
 	super._physics_process(dt)
+	if submerged() and not stopped and not map_open:
+		for stem in music.stems: stem.volume_db -= 6
 	sync_floats()
 
 func draw_special(p:Vector2)->bool:
@@ -249,3 +251,39 @@ func machine_at(n):
 		glow(origin.x,origin.y,66,"fff9bbaa")
 		draw_circle(origin,10,Color("fffccc"))
 	super.machine_at(n)
+
+func submerged()->bool:
+	return row==4 and bot.position.x>2600 and bot.position.x<3110
+
+func landscape(s):
+	super.landscape(s)
+	if row==4 and view.x<1050:
+		draw_set_transform(-view.round())
+		var drop := smoothstep(0,1.55,elapsed-switch_time) if last_node==2 else 1.0
+		var high := 8+107*(1-drop if flags&2 else 1.0)
+		for a in [515,885]:
+			alloy(a,132,90,128)
+			for k in 6: box(a+8+38*(k%2),141+36*floori(k/2.0),32,26,"ffda84" if flags&2 else "4777ad")
+			box(a,262-high,90,high,"086ecdf1")
+			box(a,262-high,90,3,AQUA)
+		draw_set_transform(Vector2.ZERO)
+	if row!=4 or absf(view.x+s.x/2-2855)>s.x/2+270: return
+	draw_set_transform(-view.round())
+	var y := floor_at(4)
+	box(2600,y-152,510,154,"006acc62")
+	for i in 34:
+		var x := 2600+i*15
+		var wave := sin(elapsed*3+i*0.47)*3
+		box(x,y-154+wave,16,3,AQUA)
+		draw_line(Vector2(x,y-149+wave),Vector2(x-54,y),Color("8affff18"),6)
+		draw_circle(Vector2(x,y-fposmod(elapsed*22+i*43,145)),1+i%3,Color("d4ffff95"),false,1)
+	for x in [2600,3110]:
+		chrome(x-5,y-161,10,160)
+		lamp(x-8,y-166,16,AQUA)
+	sign_at(2855,y-166,"СИФОН • прыгай выше",AQUA,196)
+	if submerged() and not stopped and not map_open:
+		for i in 9:
+			var t := fposmod(elapsed*1.25+i*0.11,1)
+			var pos := bot.position+Vector2(12*face+sin(t*9+i)*8,-10-90*t)
+			if pos.y>y-151: draw_circle(pos,1+3*t,Color("caffff"),false,1)
+	draw_set_transform(Vector2.ZERO)

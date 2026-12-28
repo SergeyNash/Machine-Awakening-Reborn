@@ -16,30 +16,29 @@ func capture():
 	root.add_child(room)
 	room.set_physics_process(false)
 	await shot(room,"")
-	room.story_open(4)
+	room.story_open(5)
 	await shot(room,"-story")
 	room.queue_free()
 	await process_frame
-	var r = load("res://tides.tscn").instantiate()
-	r.store_path = "user://capture-tides.cfg"
-	root.add_child(r)
-	r.set_physics_process(false)
-	r.music.freeze_audio()
-	r.elapsed = 3.2
-	for item in [[1000,1,1,"-low"],[1000,1,9,"-high"],[1770,0,9,"-dock"],[2320,0,9,"-light"],[1560,1,5,"-jet"],[2440,2,2,"-map"]]:
-		r.home = Vector2i(item[0],item[1])
+	for item in [["prism",1030,1,0,"-mirror"],["prism",2440,0,1,"-ruby"],["prism",2500,2,4,"-map"],["reactor",240,2,8,"-core"],["foundry",2350,2,4,"-forge"],["tides",2750,4,0,"-dive"],["tides",730,4,2,"-drain"],["train",3900,1,0,"-train"]]:
+		var r = load("res://"+item[0]+".tscn").instantiate()
+		r.store_path = "user://capture-"+item[0]+".cfg"
+		root.add_child(r)
+		r.set_physics_process(false)
+		r.music.freeze_audio()
+		r.home = Vector2i(item[1],item[2])
 		r.restore()
 		r.view = r.focus()
 		r.scroll = r.view.x
-		r.music.cursor = item[2]
-		r.music.phase = 0.25
-		r.beat = fposmod(item[2]+0.25,8)
-		r.sync_floats()
-		r.waiting = item[3]=="-jet"
-		r.flags = 1 if item[3]=="-low" else 0
-		r.map_open = item[3]=="-map"
-		await shot(r,item[3])
-	r.queue_free()
+		r.elapsed = 3.2
+		r.beat = 1.2
+		r.flags = item[3]*2-1 if item[3] else 0
+		r.last_node = item[3]
+		r.switch_time = 2.68
+		r.map_open = item[4]=="-map"
+		await shot(r,item[4])
+		r.queue_free()
+		await process_frame
 	for k in 12:
 		await process_frame
 	quit()

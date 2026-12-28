@@ -20,6 +20,7 @@ func go(x:int):
 			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
 			continue
 		var wait := false
+		if r.world_id==6 and r.nearby()>=0 and r.bot.is_on_floor(): r.interact()
 		if r.has_method("can_start"):
 			for crossing in r.CROSSINGS:
 				var gap:float = (crossing[1]-px)*d
@@ -29,7 +30,7 @@ func go(x:int):
 			var ahead:float = (p[1]-px)*d
 			if p[2]>=4 and ahead>146 and ahead<159:
 				var phase := fposmod(r.beat+p[3],8)
-				if phase<3.1 or phase>3.6: wait = true
+				if not r.safe_start(p) or phase> (4.05 if p[2]>=6 else 3.6): wait = true
 			if p[2]==0 and ahead>70 and ahead<85:
 				var t := fposmod(r.beat+p[3],8)
 				if t<3.1 or t>5.4: wait = true

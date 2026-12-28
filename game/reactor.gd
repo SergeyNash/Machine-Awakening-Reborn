@@ -52,7 +52,16 @@ func layout():
 		LEDGES.append(Rect2(x,floor_at(n),BOUNDS[n][1]-x,24))
 	for rect in LEDGES: terrain.index_rect(rect)
 
+# Keep logical coordinates and safe-area margins unchanged on high-density screens.
+var native_window:Window
+var prior_mode:Window.ContentScaleMode
+var check_tablet := false
+
 func _ready():
+	if world_id in [4,6,8] and (check_tablet or (OS.get_name()=="Android" and get_window().size.x>1280)):
+		native_window = get_window()
+		prior_mode = native_window.content_scale_mode
+		native_window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	super._ready()
 	passed = true
 	active = 73
@@ -138,7 +147,7 @@ var shown_index := -1
 
 func pulse():
 	var target:int = pattern()[hits]
-	var tablet_panel := world_id in [4,6]
+	var tablet_panel := world_id in [4,6,8]
 	if tablet_panel:
 		music.tick()
 		beat = fposmod(music.cursor+music.phase,8)
@@ -522,7 +531,7 @@ func diagram(s):
 	draw_set_transform(Vector2.ZERO)
 
 func rhythm(s):
-	if world_id not in [4,6]: box(0,0,s.x,s.y,"03091ddf")
+	if world_id not in [4,6,8]: box(0,0,s.x,s.y,"03091ddf")
 	draw_set_transform(s/2)
 	plate(Rect2(-242,-139,484,278),"06162afc",MINT,16)
 	centered(-220,-105,440,"СИНХРОНИЗАЦИЯ   •   "+str(hits)+" / "+str(pattern().size()),16,MINT)
@@ -535,7 +544,7 @@ func rhythm(s):
 		centered(x,-33,44,str(i+1),18,ICE if j<0 else INK)
 		if floori(beat)==i: box(x,-15,44,4,"ffffff")
 	var ready := absf(fposmod(beat-pattern()[hits]+4,8)-4)<=0.56
-	if world_id in [4,6]:
+	if world_id in [4,6,8]:
 		shown_index = hits if ready else -1
 		shown_task = task
 		shown_at = Time.get_ticks_msec()
@@ -546,8 +555,8 @@ func rhythm(s):
 
 func _draw():
 	var s := get_viewport_rect().size
-	# No world submission behind the opaque console on the two expensive stages.
-	if task and world_id in [4,6] and not stopped and not map_open:
+	# No world submission behind the opaque console on the expensive stages.
+	if task and world_id in [4,6,8] and not stopped and not map_open:
 		draw_set_transform(Vector2.ZERO)
 		box(0,0,s.x,s.y,INK)
 		rhythm(s)
@@ -789,7 +798,7 @@ func train_art(p):
 # Reuse one brushed metal detail strip instead of hundreds of per-frame rectangles.
 var brushed:ImageTexture
 func alloy(x,y,w,h):
-	if world_id not in [4,6]:
+	if world_id not in [4,6,8]:
 		super.alloy(x,y,w,h)
 		return
 	if brushed==null:
@@ -809,3 +818,7 @@ func alloy(x,y,w,h):
 		for v in [y+3,y+h-6]:
 			box(u,v,3,3,"081329")
 			box(u,v,2,1,"b0d0e9")
+
+func _exit_tree():
+	if is_instance_valid(native_window):
+		native_window.content_scale_mode = prior_mode

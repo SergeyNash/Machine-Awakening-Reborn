@@ -13,10 +13,16 @@ func tap(r):
 	r._input(e)
 
 func run():
-	for level in ["train","prism"]:
+	var mode := root.content_scale_mode
+	var size := root.get_visible_rect().size
+	for level in ["train","prism","core"]:
 		var r = load("res://"+level+".tscn").instantiate()
 		r.store_path = "user://console-test.cfg"
+		r.check_tablet = true
 		root.add_child(r)
+		if root.content_scale_mode!=Window.CONTENT_SCALE_MODE_VIEWPORT or not root.get_visible_rect().size.is_equal_approx(size):
+			quit(105)
+			return
 		r.set_physics_process(false)
 		r.music.freeze_audio()
 		r.task = 1
@@ -53,6 +59,9 @@ func run():
 			return
 		r.queue_free()
 		await process_frame
+		if root.content_scale_mode!=mode:
+			quit(106)
+			return
 	for i in 12:
 		OS.delay_msec(20)
 		await process_frame

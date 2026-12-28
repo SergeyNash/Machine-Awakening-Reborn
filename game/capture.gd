@@ -18,13 +18,14 @@ func capture():
 	await shot(room,"")
 	room.queue_free()
 	await process_frame
-	for level in ["train","prism"]:
+	for level in ["train","prism","core"]:
 		var r = load("res://"+level+".tscn").instantiate()
 		r.store_path = "user://capture-"+level+".cfg"
+		r.check_tablet = true
 		root.add_child(r)
 		r.set_physics_process(false)
 		r.music.freeze_audio()
-		for place in [[1350,0],[2790,1],[2590,2]] if level=="train" else [[1050,1],[2320,0],[2040,2]]:
+		for place in [[1350,0],[2790,1],[2590,2]] if level=="train" else [[1050,1],[2320,0],[2040,2]] if level=="prism" else [[2110,2],[1820,0],[2200,4]]:
 			r.home = Vector2i(place[0],place[1])
 			r.restore()
 			r.view = r.focus()

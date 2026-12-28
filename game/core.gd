@@ -90,6 +90,8 @@ func pulse():
 		super.pulse()
 		return
 	if elapsed<release_time: return
+	music.tick()
+	beat = fposmod(music.cursor+music.phase,8)
 	var seq := pattern()
 	var delta := fposmod(beat-seq[hits]+4,8)-4
 	if absf(delta)>0.56:
@@ -185,32 +187,61 @@ func machine_at(n):
 
 func draw_water(s):
 	super.draw_water(s)
-	if row!=4: return
+	if row!=4 or view.x+s.x<1900 or view.x>2740: return
 	var y := floor_at(4)
 	box(1960,y-140,760,141,"056fa49f")
 	for i in 38:
 		var x := 1960+20*i
+		if x<view.x-22 or x>view.x+s.x+55: continue
 		box(x,y-142+sin(elapsed*3+i*0.6)*2,21,3,ARC)
 		draw_line(Vector2(x,y-137),Vector2(x-55,y),Color("8affff18"),7)
 		draw_circle(Vector2(x,y-fposmod(elapsed*27+i*39,135)),1+i%3,Color("cdffffaa"),false,1)
 	sign_at(2320,y-143,"ПРИЛИВЫ • ПРЫЖОК",ARC,178)
 
+# Draw each gear as a single rotated sprite instead of rebuilding all arcs per frame.
+var cog:ImageTexture
+var sunset:ImageTexture
+
+func prepare_gears():
+	var sky := Image.create(1,32,false,Image.FORMAT_RGBA8)
+	for i in 32:
+		sky.set_pixel(0,i,Color("100c29").lerp(Color("ac4438"),i/32.0))
+	sunset = ImageTexture.create_from_image(sky)
+	var img := Image.create(172,172,false,Image.FORMAT_RGBA8)
+	img.fill(Color.TRANSPARENT)
+	var colors := PackedColorArray([Color("241630"),Color("78404a"),Color("693248"),Color("080f24"),Color("f19756"),Color("697b99"),Color("fffbe6")])
+	for y in 172:
+		for x in 172:
+			var v := Vector2(x-85.5,y-85.5)
+			var r := v.length()
+			if r>85: continue
+			var a := fposmod(v.angle()*16/TAU,1)
+			var k := 0
+			if r<8: k = 6
+			elif r<13: k = 4
+			elif r<22: k = 1
+			elif r<42:
+				k = 3
+				if absf(r-29)<1.5 and a<0.6: k = 4
+				if absf(r-39)<2.5 and a<0.8: k = 5 if absf(v.x)>9 and absf(v.y)>9 else 4
+			elif r<71 and a<0.13: k = 2
+			elif absf(r-78)<4.5 and a<0.72: k = 1
+			img.set_pixel(x,y,colors[k])
+	cog = ImageTexture.create_from_image(img)
+
 func skyline(s,y0):
 	draw_set_transform(Vector2.ZERO)
-	for i in 28:
-		draw_rect(Rect2(0,i*s.y/28,s.x,s.y/28+1),Color("100c29").lerp(Color("ac4438"),i/28.0))
+	if cog==null: prepare_gears()
+	draw_texture_rect(sunset,Rect2(Vector2.ZERO,s),false)
 	for i in 9:
 		var x := fposmod(i*193-scroll*0.22,s.x+200)-90
+		if x< -86 or x>s.x+86: continue
 		var y:float = y0+118+i*137%145
-		var p := Vector2(x,y)
-		draw_circle(p,85,Color("241630"))
-		for j in 16:
-			var angle := elapsed*(0.13 if i%2 else -0.22)+j*TAU/16
-			draw_arc(p,78,angle,angle+0.28,7,Color("78404a"),9)
-			draw_line(p,p+Vector2.from_angle(angle)*70,Color("693248"),3)
-		ring(p,42,"f19756",elapsed*0.4)
+		draw_set_transform(Vector2(x,y),elapsed*(0.13 if i%2 else -0.22))
+		draw_texture(cog,Vector2(-86,-86))
+	draw_set_transform(Vector2.ZERO)
 	if fx:
-		for i in 64:
+		for i in 32:
 			var a := Vector2(fposmod(i*129-scroll*0.5,s.x),fposmod(i*59-elapsed*39,s.y))
 			draw_line(a,a+Vector2(1,2+i%4),Color("ffcc8791"),1)
 

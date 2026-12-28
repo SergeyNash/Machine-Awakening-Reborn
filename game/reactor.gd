@@ -552,7 +552,8 @@ func _draw():
 		centered(x,26,20,str(i+1),12,INK if on else ICE)
 	plate(Rect2(cx-182,35,364,22),"040f24ec","30435b",4)
 	centered(cx-181,51,362,message if duration>0 else objective(),13,GOLD if duration>0 else ICE)
-	centered(s.x-inset-183,29,130,str(BOUNDS.size()-row)+" • "+NAMES_R[row],11,COLORS[row])
+	plate(Rect2(s.x-inset-175,12,116,24),INK,"39516c",4)
+	centered(s.x-inset-175,29,116,location_text(),11,COLORS[row])
 	if ride_to<0 and (link()>=0 or node_here() or extra_action()!=""):
 		var p:Vector2 = controls()[2]-Vector2(101,0)
 		if extra_action()!="" and draw_special(p): return
@@ -562,3 +563,6 @@ func _draw():
 
 func draw_special(_p:Vector2)->bool:
 	return false
+
+func location_text()->String:
+	return str(BOUNDS.size()-row)+" • "+NAMES_R[row]

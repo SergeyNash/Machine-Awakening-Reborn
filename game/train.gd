@@ -130,7 +130,6 @@ func car_body(i:int,n:int):
 		box(left+j+5,y+29,50,24,"112435")
 		lamp(left+j+10,y+30,20,c)
 	box(left,y+62,w,4,c)
-	sign_at(left+102,y+55,"ВАГОН   %02d"%(i+1),c,126)
 	for end in [left,left+w-10]:
 		for j in 4: box(end,y+5+j*15,10,9,AMBER)
 	if left>100:
@@ -231,3 +230,6 @@ func landscape(s):
 	draw_set_transform((bot.position-view).round(),0,Vector2(face,1))
 	avatar()
 	draw_set_transform(Vector2.ZERO)
+
+func location_text()->String:
+	return "%02d • %s" % [1+floori(bot.position.x/CAR),NAMES_R[row]]

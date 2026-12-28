@@ -56,7 +56,7 @@ func draw_special(p:Vector2)->bool:
 	var t := fposmod(beat,4)
 	if ready: glow(p.x,p.y,74,MINT+"90")
 	draw_circle(p,36,Color(c if ready else INK))
-	draw_circle(p,35,Color(c),2)
+	draw_circle(p,35,Color(c),false,2)
 	draw_arc(p,40,-PI/2,-PI/2+TAU*(1-t/1.65 if ready else clampf((t-1.65)/2.35,0,1)),48,Color(c),4,true)
 	centered(p.x-35,p.y-2,70,"ВОДА",12,INK if ready else ICE)
 	centered(p.x-35,p.y+16,70,"ЖМИ" if ready else "ЖДИ",15,INK if ready else GOLD)

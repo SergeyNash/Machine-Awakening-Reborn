@@ -188,29 +188,29 @@ func draw_water(s):
 		var c:String = RED if hot else LIME if clear else GOLD
 		for side in [-1,1]:
 			var a:int = x+side*58
-			chrome(a-7,y-149,14,144)
+			chrome(a-7,y-124,14,119)
 			for j in 6:
-				alloy(a-14,y-137+j*11,28,8)
-				box(a-11,y-134+j*11,22,2,c)
-			draw_circle(Vector2(a,y-147),13,Color("102237"))
-			draw_circle(Vector2(a,y-147),9,Color(c))
+				alloy(a-14,y-112+j*11,28,8)
+				box(a-11,y-109+j*11,22,2,c)
+			draw_circle(Vector2(a,y-122),13,Color("102237"))
+			draw_circle(Vector2(a,y-122),9,Color(c))
 			if hot:
-				spark(Vector2(a,y-147),Vector2(x+side*26,y-8),ARC,side,3)
+				spark(Vector2(a,y-122),Vector2(x+side*26,y-8),ARC,side,3)
 			elif not clear:
 				for k in 7:
 					var v := Vector2.from_angle(k*0.85+elapsed*9)
-					draw_line(Vector2(a,y-147)+v*14,Vector2(a,y-147)+v*23,Color(GOLD),2)
+					draw_line(Vector2(a,y-122)+v*14,Vector2(a,y-122)+v*23,Color(GOLD),2)
 		if hot:
-			spark(Vector2(x-54,y-134),Vector2(x+54,y-134),LIME,7,3)
+			spark(Vector2(x-54,y-109),Vector2(x+54,y-109),LIME,7,3)
 			glow(x,y-78,99,"55eeffac")
 		alloy(x-68,y-8,136,9)
 		for j in 8: box(x-61+j*16,y-6,11,4,c)
 		var hint := "БЕГИ" if clear else "ИСКРЫ • ЖДИ" if not hot else "РАЗРЯД • ЖДИ"
 		if manual: hint = "ОТВЕДИ ТОК" if hot else "ПРОХОДИ"
-		sign_at(x,y-167,hint,c,156)
+		sign_at(x,y-143,hint,c,156)
 		if not manual:
-			box(x-71,y-162,142,4,INK)
-			box(x-71,y-162,142*(1-phase/8),4,c)
+			box(x-71,y-138,142,4,INK)
+			box(x-71,y-138,142*(1-phase/8),4,c)
 
 func draw_lift(x,y)->bool:
 	if x not in MAGNETS: return false
@@ -253,7 +253,7 @@ func machine_at(n):
 			chrome(edge-4,y-196,8,195)
 			for k in 7:
 				lamp(left+19,y-22-k*23,44,LIME if flags&4 else RED)
-		sign_at(x,y-194,n[3],LIME,160)
+		sign_at(x,y-145,n[3],LIME,160)
 		return
 	super.machine_at(n)
 	if n[2]>8: return

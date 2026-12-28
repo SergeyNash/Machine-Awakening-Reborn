@@ -47,11 +47,27 @@ func pour()->int:
 func extra_action()->String:
 	return "Вода" if pour()>=0 else ""
 
+func water_ready()->bool:
+	return bot.is_on_floor() and cooldown<=0 and fposmod(beat,4)<=1.65
+
+func draw_special(p:Vector2)->bool:
+	var ready := water_ready()
+	var c := MINT if ready else GOLD
+	var t := fposmod(beat,4)
+	if ready: glow(p.x,p.y,74,MINT+"90")
+	draw_circle(p,36,Color(c if ready else INK))
+	draw_circle(p,35,Color(c),2)
+	draw_arc(p,40,-PI/2,-PI/2+TAU*(1-t/1.65 if ready else clampf((t-1.65)/2.35,0,1)),48,Color(c),4,true)
+	centered(p.x-35,p.y-2,70,"ВОДА",12,INK if ready else ICE)
+	centered(p.x-35,p.y+16,70,"ЖМИ" if ready else "ЖДИ",15,INK if ready else GOLD)
+	return true
+
 func terrain_action()->bool:
 	var x := pour()
 	if x<0: return false
-	if fposmod(beat,4)>1.65:
-		say("Вода • нажми на 1 или 5")
+	if not water_ready():
+		say("Дождись зелёной кнопки «ЖМИ»")
+		duration = 0.4
 		return true
 	cooled[x] = elapsed+music.PERIOD
 	sound.play()
@@ -86,7 +102,10 @@ func trap_art(p):
 		for j in 8:
 			var t := fposmod(elapsed+j*0.36,1)
 			draw_circle(Vector2(x+sin(j*6)*18,y-24-85*t),6+12*t,Color(0.7,1,1,0.28*(1-t)))
-	sign_at(x,y-159,"Вода • 1 или 5" if hot else "Проходи",MINT if not hot or fposmod(beat,4)<=1.65 else GOLD,146)
+	var near := pour()==x
+	var hint := "Вода • 1 или 5"
+	if near: hint = "ЖМИ «ВОДА»" if water_ready() else "Жди зелёного"
+	sign_at(x,y-159,hint if hot else "Проходи",MINT if not hot or (near and water_ready()) else GOLD,146)
 
 func skyline(s,y0):
 	super.skyline(s,y0)

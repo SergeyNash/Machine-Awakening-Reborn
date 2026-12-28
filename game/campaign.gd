@@ -2,16 +2,18 @@ extends "res://main.gd"
 
 const WORLDS = ["Ремцех","Реактор","Литейная","Разгон","Приливы","Призма","Всплеск","Ядро"]
 var reactor_status := 0
+var train_status := 0
 var foundry_status := 0
 var chapter := 0
 var story_time := 0.0
 const STORY = [
 	["Последний на смене", "В башне погас свет. На смену вышел только ты.", "На пультах задай ритм прессам и поднимись к шахте.", "Если запитать ворота, откроется путь к Реактору."],
 	["Ответ из глубины", "Ворота ожили. За ними слышен стук из-под города.", "Включи оптику А наверху и насосы Б внизу.", "Соедини их на пульте С и вернись к реактору Р."],
-	["Последний поезд", "Печи снова горят. Но в приводе поезда нет шестерни.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В тоннеле кто-то ждёт."]
+	["Последний поезд", "Печи снова горят. Но в приводе поезда нет шестерни.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В тоннеле кто-то ждёт."],
+	["Поезд без машиниста", "Поезд тронулся. Впереди затопленный перегон.", "Включи антенну А на крыше и насос Н под полом.", "Переведи стрелку С и доберись до кабины К."]
 ]
-const ROUTES = ["","res://reactor.tscn","res://foundry.tscn"]
-const SAVES = ["","user://reactor12.cfg","user://foundry13.cfg"]
+const ROUTES = ["","res://reactor.tscn","res://foundry.tscn","res://train.tscn"]
+const SAVES = ["","user://reactor12.cfg","user://foundry13.cfg","user://train14.cfg"]
 
 func story_open(i:int):
 	chapter = i
@@ -31,7 +33,7 @@ func _process(dt):
 
 func story_art(x,y):
 	var lines:Array = STORY[chapter]
-	var c:String = [MINT,"c59dff","ffac52"][chapter]
+	var c:String = [MINT,"c59dff","ffac52","73ceff"][chapter]
 	plate(Rect2(x+32,y+21,536,315),"041125f4",c,14)
 	centered(x,y+53,600,"СИГНАЛ   0%d   /   %s" % [chapter+1,WORLDS[chapter].to_upper()],13,c)
 	for j in 35:
@@ -40,7 +42,7 @@ func story_art(x,y):
 	centered(x,y+132,600,lines[0],26,"f5ffff")
 	for j in 3:
 		centered(x+37,y+165+j*26,526,lines[j+1],15,ICE if j==0 else "ffffff")
-	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","У расплава нажми «Вода» на доле 1 или 5. Память по желанию."][chapter],13,c)
+	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","Нажми «Вода», когда кнопка станет зелёной и появится «ЖМИ».","Перепрыгивай сцепки. Под балкой беги на зелёный. Память по желанию."][chapter],13,c)
 	action("begin",x+304,y+273,227,"В путь  ›",true)
 	if chapter==2 and not FileAccess.file_exists(SAVES[2]):
 		action("recover_lift",x+69,y+273,215,"Вернуть Ф и М")
@@ -80,6 +82,8 @@ func _ready():
 			reactor_status = int(saved.get_value("r","flags",0))
 		if saved.load(SAVES[2])==OK:
 			foundry_status = int(saved.get_value("r","flags",0))
+		if saved.load(SAVES[3])==OK:
+			train_status = int(saved.get_value("r","flags",0))
 	else:
 		if cleared>0 and cleared<=marks.size():
 			checkpoint = marks[cleared-1]
@@ -245,11 +249,11 @@ func select_action(key):
 			enter_chapter()
 		"story":
 			show_page("stories")
-		"story0","story1","story2":
+		"story0","story1","story2","story3":
 			story_open(int(key.right(1)))
-		"reactor","reactor_tile","foundry":
-			chapter = 2 if key=="foundry" else 1
-			var state := foundry_status if chapter==2 else reactor_status
+		"reactor","reactor_tile","foundry","train":
+			chapter = 3 if key=="train" else 2 if key=="foundry" else 1
+			var state := train_status if chapter==3 else foundry_status if chapter==2 else reactor_status
 			if not FileAccess.file_exists(SAVES[chapter]) or state&8:
 				story_open(chapter)
 			else:
@@ -383,7 +387,8 @@ func _draw():
 			centered(x,y+94,600,"МАШИНЫ",42,"ecffff")
 			action("play",x+32,y+115,258,"01   Ремцех   ·   %d%%" % percent())
 			action("reactor",x+310,y+115,258,"02   Реактор"+("   ✓" if reactor_status&8 else ""))
-			action("foundry",x+32,y+167,536,"03     Л И Т Е Й Н А Я"+("     ✓" if foundry_status&8 else "     ›"),true)
+			action("foundry",x+32,y+167,258,"03   Литейная"+("   ✓" if foundry_status&8 else ""))
+			action("train",x+310,y+167,258,"04   РАЗГОН"+("   ✓" if train_status&8 else "   ›"),true)
 			action("tower",x+32,y+219,258,"Карта башни")
 			action("story",x+310,y+219,258,"Сюжет")
 			action("new",x+32,y+271,258,"Заново с Ремцеха")
@@ -393,8 +398,8 @@ func _draw():
 				action("try",x+310,y+271,258,"Проба шахты")
 		"stories":
 			centered(x,y+59,600,"АРХИВ СИГНАЛОВ",21,MINT)
-			for i in 3:
-				action("story"+str(i),x+79,y+86+54*i,442,WORLDS[i]+"   /   "+STORY[i][0])
+			for i in 4:
+				action("story"+str(i),x+79,y+71+48*i,442,WORLDS[i]+"   /   "+STORY[i][0])
 			action("home",x+180,y+266,240,"В меню")
 		"recover":
 			centered(x,y+100,600,"Возврат к лифту",24,MINT)
@@ -411,7 +416,7 @@ func _draw():
 			story_art(x,y)
 		"tower":
 			centered(x,y+78,255,"БАШНЯ",28,ICE)
-			centered(x,y+109,255,"М И Р Ы    0 3   /   0 8",12,GOLD)
+			centered(x,y+109,255,"М И Р Ы    0 4   /   0 8",12,GOLD)
 			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
 			centered(x,y+173,255,"Реактор запущен" if reactor_status&8 else "Открыт мир 02 • Реактор",12,ICE)
 			action("reactor" if not suspended and percent()==100 else "play",x+23,y+211,210,"Вернуться" if suspended else "В Реактор" if percent()==100 else "В Ремцех",true)
@@ -423,8 +428,10 @@ func _draw():
 				var top := y+284-i*37
 				var left := x+266+i*7
 				var w := 300-i*14
-				plate(Rect2(left,top,w,33),"095660" if i<3 else "071e32","46ffe1" if i<3 else "39607a",6)
-				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i<3 else "91aabd")
+				plate(Rect2(left,top,w,33),"095660" if i<4 else "071e32","46ffe1" if i<4 else "39607a",6)
+				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i<4 else "91aabd")
+				if i==3 and not suspended:
+					actions["train"] = Rect2(left,top,w,33)
 				if i==2 and not suspended:
 					actions["foundry"] = Rect2(left,top,w,33)
 				if i==1 and not suspended:

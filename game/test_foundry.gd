@@ -40,8 +40,30 @@ func lift_check(path)->bool:
 	print("Slag lift OK")
 	return true
 
+func water_check(path)->bool:
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	await load_room(path)
+	r.home = Vector2i(1384,1)
+	r.restore()
+	for i in 6: await step()
+	var button = r.controls()[2]-Vector2(101,0)
+	for t in [3.3,4.2,6.6,0.2]:
+		r.cooled.clear()
+		r.beat = t
+		var ready = t==4.2 or t==0.2
+		if r.water_ready()!=ready or r.pour()!=1450: return false
+		r.touch(7,button,true)
+		if r.cooled.has(1450)!=ready: return false
+	r.queue_free()
+	await process_frame
+	print("Water touch OK")
+	return true
+
 func run():
 	var path := "user://test-foundry.cfg"
+	if not await water_check(path):
+		quit(36)
+		return
 	if not await lift_check(path):
 		quit(35)
 		return

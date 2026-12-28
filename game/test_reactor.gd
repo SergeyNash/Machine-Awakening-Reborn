@@ -23,6 +23,9 @@ func go(x:int):
 		for p in r.TRAPS:
 			if p[0]!=r.row: continue
 			var ahead:float = (p[1]-px)*d
+			if p[2]>=4 and ahead>146 and ahead<159:
+				var phase := fposmod(r.beat+p[3],8)
+				if phase<3.1 or phase>3.6: wait = true
 			if p[2]==0 and ahead>70 and ahead<85:
 				var t := fposmod(r.beat+p[3],8)
 				if t<3.1 or t>5.4: wait = true

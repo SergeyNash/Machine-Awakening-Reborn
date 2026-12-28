@@ -43,7 +43,7 @@ func floor_at(n:int)->int:
 func layout():
 	GATES = []
 	LEDGES = []
-	for n in 5:
+	for n in BOUNDS.size():
 		var x:int = BOUNDS[n][0]
 		for pit in PITS:
 			if pit[0]!=n: continue
@@ -64,7 +64,7 @@ func _ready():
 	if cfg.load(store_path)==OK:
 		flags = int(cfg.get_value("r","flags",0)) & 63
 		var point = cfg.get_value("r","home",home)
-		if point is Vector2i and point.y in range(5) and point.x>=BOUNDS[point.y][0] and point.x<=BOUNDS[point.y][1]:
+		if point is Vector2i and point.y in range(BOUNDS.size()) and point.x>=BOUNDS[point.y][0] and point.x<=BOUNDS[point.y][1]:
 			home = point
 		deaths = int(cfg.get_value("r","deaths",0))
 		play_time = float(cfg.get_value("r","time",0))
@@ -296,7 +296,7 @@ func walk(dt):
 			bot.velocity.x = 0
 	run_pixels += absf(bot.velocity.x)*dt
 	idle_time = idle_time+dt if not d else 0
-	var lost := bot.position.y>floor_at(row)+48
+	var lost := bot.position.y>floor_at(row)+48 or moving_hit()
 	for p in TRAPS:
 		if p[0]!=row or absf(bot.position.x-p[1])>22: continue
 		var hot := fposmod(beat+p[3],8)<3
@@ -307,6 +307,9 @@ func walk(dt):
 		restore()
 		cooldown = 0.52
 		say("Возврат к последней точке")
+
+func moving_hit()->bool:
+	return false
 
 func extra_danger(_p)->bool:
 	return false
@@ -465,13 +468,14 @@ func diagram(s):
 	draw_set_transform((s-Vector2(600,360))/2)
 	plate(Rect2(24,18,552,324),"070f25f9","6487a7",15)
 	centered(35,47,530,title+"   /   "+objective(),15,ICE)
-	for i in 5:
+	for i in BOUNDS.size():
 		draw_line(map_pos(BOUNDS[i][0],i),map_pos(BOUNDS[i][1],i),Color(COLORS[i]),4)
-		centered(28,84+i*41,24,str(5-i),12,COLORS[i])
+		centered(28,84+i*41,24,str(BOUNDS.size()-i),12,COLORS[i])
 	for p in LINKS:
 		var a := map_pos(p[0],p[1])
-		draw_line(a,a+Vector2(0,41),Color("93bede"),3)
-		for d in [0,41]: draw_circle(a+Vector2(0,d),5,Color(ICE))
+		var spacing := map_pos(p[0],p[1]+1).y-a.y
+		draw_line(a,a+Vector2(0,spacing),Color("93bede"),3)
+		for d in [0,spacing]: draw_circle(a+Vector2(0,d),5,Color(ICE))
 	for w in WALLS:
 		if not flags&w[2]:
 			var a := map_pos(w[0],w[1])
@@ -548,9 +552,13 @@ func _draw():
 		centered(x,26,20,str(i+1),12,INK if on else ICE)
 	plate(Rect2(cx-182,35,364,22),"040f24ec","30435b",4)
 	centered(cx-181,51,362,message if duration>0 else objective(),13,GOLD if duration>0 else ICE)
-	centered(s.x-inset-183,29,130,str(5-row)+" • "+NAMES_R[row],11,COLORS[row])
+	centered(s.x-inset-183,29,130,str(BOUNDS.size()-row)+" • "+NAMES_R[row],11,COLORS[row])
 	if ride_to<0 and (link()>=0 or node_here() or extra_action()!=""):
 		var p:Vector2 = controls()[2]-Vector2(101,0)
+		if extra_action()!="" and draw_special(p): return
 		draw_circle(p,36,Color(INK))
 		draw_circle(p,34,Color(GOLD),false,2)
 		centered(p.x-34,p.y+5,68,extra_action() if extra_action()!="" else ("Вверх" if link()<row else "Вниз") if link()>=0 else ("Архив" if node_here()>8 else "Пульт"),14,GOLD)
+
+func draw_special(_p:Vector2)->bool:
+	return false

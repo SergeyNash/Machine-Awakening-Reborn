@@ -25,7 +25,7 @@ func capture():
 	root.add_child(r)
 	r.set_physics_process(false)
 	r.music.freeze_audio()
-	for item in [[2110,2,7,"-heart"],[3660,2,3,"-map"],[2150,4,0,"-water"],[1800,0,0,"-beam"],[2230,2,7,"-mix"],[2230,2,15,"-light"],[2230,2,15,"-districts"],[2230,2,15,"-sunrise"]]:
+	for item in [[530,2,0,"-start"],[2110,2,7,"-heart"],[3660,2,3,"-map"],[2150,4,0,"-water"],[1800,0,0,"-beam"],[2230,2,7,"-mix"],[2230,2,15,"-light"],[2230,2,15,"-districts"],[2230,2,15,"-sunrise"]]:
 		r.home = Vector2i(item[0],item[1])
 		r.restore()
 		r.view = r.focus()

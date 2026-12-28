@@ -592,10 +592,15 @@ func passage(a,b,n)->bool:
 			return false
 	return true
 
+func objective_mask()->int:
+	if flags&8: return 0
+	if flags&3!=3: return 3 & ~flags
+	return 4 if not (flags&4) else 8
+
 func rebuild_routes():
 	route_flags = flags
 	routes.clear()
-	var goals := (3 & ~flags) if flags&3!=3 else 4 if not (flags&4) else 8
+	var goals := objective_mask()
 	for node in NODES:
 		if node[2]&goals:
 			routes.append({"x":node[0],"floor":node[1],"to":node[1],"cost":0.0,"goal":node})
@@ -630,22 +635,11 @@ func waypoint()->Dictionary:
 func mini_pos(x,n)->Vector2:
 	return Vector2(inset+8+x*0.022,13+36.0*n/(BOUNDS.size()-1))
 
-func guidance(p)->String:
-	if p.is_empty(): return objective()
-	var label:String = p.goal[3].get_slice(" • ",1).capitalize()
-	var dx:float = p.x-bot.position.x
-	var side := "← Влево" if dx<0 else "Вправо →"
-	if p.to==row:
-		return label+"  ·  "+("Нажми «Пульт»" if absf(dx)<64 else side)
-	var up:bool = p.to<row
-	var lift := "Струя ↑" if jet_at(p.x) and up else "Вверх ↑" if up else "Вниз ↓"
-	return label+"  ·  "+(side+"  ·  " if absf(dx)>=59 else "")+lift
-
-func jet_at(_x)->bool:
-	return false
+func interaction_hint()->String:
+	return ""
 
 func draw_navigation(cx):
-	var target := waypoint()
+	var goals := objective_mask()
 	plate(Rect2(inset,5,116,52),INK,MINT,6)
 	for n in BOUNDS.size():
 		draw_line(mini_pos(BOUNDS[n][0],n),mini_pos(BOUNDS[n][1],n),Color(COLORS[n] if n==row else "548098"),2)
@@ -655,18 +649,17 @@ func draw_navigation(cx):
 		if not flags&w[2]:
 			var a := mini_pos(w[0],w[1])
 			box(a.x-1.5,a.y-3,3,6,RED)
-	if not target.is_empty():
-		var goal := mini_pos(target.goal[0],target.goal[1])
+	for n in NODES:
+		if not (goals & n[2]): continue
+		var goal := mini_pos(n[0],n[1])
 		draw_colored_polygon(PackedVector2Array([goal+Vector2.UP*5,goal+Vector2.RIGHT*4,goal+Vector2.DOWN*5,goal+Vector2.LEFT*4]),Color(GOLD))
-		var turn := mini_pos(target.x,row)
-		draw_line(mini_pos(bot.position.x,row),turn,Color(GOLD),3)
-		draw_line(turn,mini_pos(target.x,target.to),Color(GOLD),3)
 	var me := mini_pos(bot.position.x,lerpf(row,ride_to,travel) if ride_to>=0 else row)
 	draw_circle(me,5,Color(INK))
 	draw_circle(me,3.5,Color.WHITE)
-	if ride_to<0:
+	var tip := interaction_hint() if ride_to<0 else ""
+	if not tip.is_empty():
 		plate(Rect2(cx-134,58,268,20),"041329f5","795f33",4)
-		centered(cx-133,73,266,guidance(target),13,GOLD)
+		centered(cx-133,73,266,tip,13,GOLD)
 
 
 func submerged()->bool:

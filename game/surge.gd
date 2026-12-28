@@ -90,10 +90,11 @@ func terrain_action()->bool:
 func extra_action()->String:
 	return "Отвод" if contact()>=0 else ""
 
-func guidance(p)->String:
+func interaction_hint()->String:
 	if contact()>=0: return "На «ЖМИ» отведи ток в землю"
-	if not p.is_empty() and p.x in MAGNETS and absf(p.x-bot.position.x)<59 and link()>=0: return "В середине пути смени полюс"
-	return super.guidance(p)
+	for x in MAGNETS:
+		if absf(x-bot.position.x)<59 and link()>=0: return "В середине пути смени полюс"
+	return super.interaction_hint()
 
 func live(p)->bool:
 	if p[0]==2 and p[1]>=3420: return p[1]!=grounded

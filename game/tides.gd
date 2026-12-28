@@ -94,13 +94,10 @@ func moving_hit()->bool:
 			if bot.position.y+7>floor_at(row)+12-100*water(): return true
 	return false
 
-func jet_at(x)->bool:
-	return x in JETS
-
-func guidance(p)->String:
+func interaction_hint()->String:
 	if waiting: return "Жди прилива • нажимать не нужно"
-	if extra_action()!="" and not p.is_empty() and p.x in JETS and absf(p.x-bot.position.x)<59: return "Нажми «Подъём» один раз"
-	return super.guidance(p)
+	if extra_action()!="": return "Нажми «Подъём» один раз"
+	return super.interaction_hint()
 
 func is_jet()->bool:
 	for x in JETS:

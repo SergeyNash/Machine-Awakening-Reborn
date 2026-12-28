@@ -62,9 +62,9 @@ func nearby()->int:
 func extra_action()->String:
 	return "Поворот" if nearby()>=0 else ""
 
-func guidance(p)->String:
+func interaction_hint()->String:
 	if nearby()>=0: return "Поверни луч к золотому ромбу"
-	return super.guidance(p)
+	return super.interaction_hint()
 
 func terrain_action()->bool:
 	var i := nearby()

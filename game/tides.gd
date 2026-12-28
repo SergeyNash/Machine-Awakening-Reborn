@@ -94,6 +94,14 @@ func moving_hit()->bool:
 			if bot.position.y+7>floor_at(row)+12-100*water(): return true
 	return false
 
+func jet_at(x)->bool:
+	return x in JETS
+
+func guidance(p)->String:
+	if waiting: return "Жди прилива • нажимать не нужно"
+	if extra_action()!="" and not p.is_empty() and p.x in JETS and absf(p.x-bot.position.x)<59: return "Нажми «Подъём» один раз"
+	return super.guidance(p)
+
 func is_jet()->bool:
 	for x in JETS:
 		if absf(bot.position.x-x)<59 and link()>=0: return true
@@ -112,26 +120,35 @@ func terrain_action()->bool:
 	waiting = true
 	held.clear()
 	bot.velocity = Vector2.ZERO
-	say("Струя поднимет тебя на приливе")
+	jump = 0
+	say("Струя набирает давление")
 	duration = 6
 	return true
 
 func _physics_process(dt):
 	if waiting and not stopped and not map_open:
-		if horizontal_input()!=0 or jump>0 or not is_jet():
+		if jump>0 or not is_jet():
 			waiting = false
 			duration = 0
 		elif cycle()>=3.5 and cycle()<4.25:
 			waiting = false
+			held.clear()
 			interact()
 			duration = 0
+	if waiting: held.clear()
 	super._physics_process(dt)
 	sync_floats()
 
 func draw_special(p:Vector2)->bool:
 	draw_circle(p,36,Color(INK))
 	draw_circle(p,34,Color(AQUA),false,2)
-	centered(p.x-34,p.y+5,68,"Отмена" if waiting else "Струя",14,AQUA)
+	if waiting:
+		var pressure := clampf(1-fposmod(3.5-cycle(),8)/7.25,0,1)
+		draw_arc(p,38,-PI/2,-PI/2+TAU*pressure,48,Color(GOLD),4)
+		centered(p.x-34,p.y+5,68,"Отмена",14,AQUA)
+	else:
+		centered(p.x-34,p.y-2,68,"↑",21,AQUA)
+		centered(p.x-34,p.y+14,68,"Подъём",13,AQUA)
 	return true
 
 func skyline(s,y0):
@@ -215,6 +232,10 @@ func draw_lift(x,y)->bool:
 	for base in [y,y+HEIGHT]:
 		lamp(x-45,base,90,AQUA)
 		sign_at(x,base-90,"↓ Спуск" if base==y else "↑ Струя",AQUA,104)
+	if moving or (waiting and absf(bot.position.x-x)<59):
+		for j in 22:
+			var t := fposmod(elapsed*1.6+j*0.37,1)
+			draw_circle(Vector2(x+sin(j*3.2+t)*49,top-t*69),1+j%3,Color("caffffbc"),false,1)
 	if moving: lamp(x-43,top,86,"ffffff")
 	return true
 

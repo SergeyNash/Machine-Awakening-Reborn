@@ -35,6 +35,8 @@ func capture():
 		r.music.phase = 0.25
 		r.beat = fposmod(item[2]+0.25,8)
 		r.sync_floats()
+		r.waiting = item[3]=="-jet"
+		r.flags = 1 if item[3]=="-low" else 0
 		r.map_open = item[3]=="-map"
 		await shot(r,item[3])
 	r.queue_free()

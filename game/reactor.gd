@@ -216,7 +216,7 @@ func touch(id,pos,down):
 			sound.pitch_scale = 1
 		elif Rect2(s/2+Vector2(-175,0),Vector2(350,70)).has_point(pos): pulse()
 		return
-	if pos.y<54 and pos.x<inset+124:
+	if pos.y<60 and pos.x<inset+124:
 		toggle_map()
 		return
 	if pos.distance_to(controls()[3])<26:
@@ -544,8 +544,7 @@ func _draw():
 		return
 	pads(0)
 	var cx := s.x/2
-	plate(Rect2(inset,9,110,38),INK,MINT)
-	centered(inset,33,110,"КАРТА",14,MINT)
+	draw_navigation(cx)
 	sign_at(s.x-inset-24,36,"Ⅱ",ICE,44)
 	for i in 8:
 		var x := cx-94+i*24
@@ -574,3 +573,90 @@ func draw_lift(_x,_y)->bool:
 
 func draw_water(_s):
 	pass
+
+# A waypoint represents a departure from one end of a lift, or a terminal.
+# Propagate travel costs backwards only when a lock or objective changes.
+var routes := []
+var route_flags := -1
+
+func passage(a,b,n)->bool:
+	for w in WALLS:
+		if w[1]==n and not (flags&w[2]) and minf(a,b)<w[0] and w[0]<maxf(a,b):
+			return false
+	return true
+
+func rebuild_routes():
+	route_flags = flags
+	routes.clear()
+	var goals := (3 & ~flags) if flags&3!=3 else 4 if not (flags&4) else 8
+	for node in NODES:
+		if node[2]&goals:
+			routes.append({"x":node[0],"floor":node[1],"to":node[1],"cost":0.0,"goal":node})
+	for p in LINKS:
+		for i in 2:
+			routes.append({"x":p[0],"floor":p[1]+i,"to":p[1]+1-i,"cost":INF,"goal":[]})
+	for k in routes.size():
+		var changed := false
+		for a in routes:
+			if a.cost==0: continue
+			for b in routes:
+				if a.to!=b.floor or b.cost==INF: continue
+				var cost := 325.0+absf(a.x-b.x)+float(b.cost)
+				if cost<a.cost and passage(a.x,b.x,a.to):
+					a.cost = cost
+					a.goal = b.goal
+					changed = true
+		if not changed: break
+
+func waypoint()->Dictionary:
+	if flags!=route_flags: rebuild_routes()
+	var best := {}
+	var distance := INF
+	for p in routes:
+		if p.floor!=row: continue
+		var cost := absf(bot.position.x-p.x)+float(p.cost)
+		if cost<distance and passage(bot.position.x,p.x,row):
+			distance = cost
+			best = p
+	return best
+
+func mini_pos(x,n)->Vector2:
+	return Vector2(inset+8+x*0.022,13+36.0*n/(BOUNDS.size()-1))
+
+func guidance(p)->String:
+	if p.is_empty(): return objective()
+	var label:String = p.goal[3].get_slice(" • ",1).capitalize()
+	var dx:float = p.x-bot.position.x
+	var side := "← Влево" if dx<0 else "Вправо →"
+	if p.to==row:
+		return label+"  ·  "+("Нажми «Пульт»" if absf(dx)<64 else side)
+	var up:bool = p.to<row
+	var lift := "Струя ↑" if jet_at(p.x) and up else "Вверх ↑" if up else "Вниз ↓"
+	return label+"  ·  "+(side+"  ·  " if absf(dx)>=59 else "")+lift
+
+func jet_at(_x)->bool:
+	return false
+
+func draw_navigation(cx):
+	var target := waypoint()
+	plate(Rect2(inset,5,116,52),INK,MINT,6)
+	for n in BOUNDS.size():
+		draw_line(mini_pos(BOUNDS[n][0],n),mini_pos(BOUNDS[n][1],n),Color(COLORS[n] if n==row else "548098"),2)
+	for l in LINKS:
+		draw_line(mini_pos(l[0],l[1]),mini_pos(l[0],l[1]+1),Color("8bb7cf"),1.5)
+	for w in WALLS:
+		if not flags&w[2]:
+			var a := mini_pos(w[0],w[1])
+			box(a.x-1.5,a.y-3,3,6,RED)
+	if not target.is_empty():
+		var goal := mini_pos(target.goal[0],target.goal[1])
+		draw_colored_polygon(PackedVector2Array([goal+Vector2.UP*5,goal+Vector2.RIGHT*4,goal+Vector2.DOWN*5,goal+Vector2.LEFT*4]),Color(GOLD))
+		var turn := mini_pos(target.x,row)
+		draw_line(mini_pos(bot.position.x,row),turn,Color(GOLD),3)
+		draw_line(turn,mini_pos(target.x,target.to),Color(GOLD),3)
+	var me := mini_pos(bot.position.x,lerpf(row,ride_to,travel) if ride_to>=0 else row)
+	draw_circle(me,5,Color(INK))
+	draw_circle(me,3.5,Color.WHITE)
+	if ride_to<0:
+		plate(Rect2(cx-134,58,268,20),"041329f5","795f33",4)
+		centered(cx-133,73,266,guidance(target),13,GOLD)

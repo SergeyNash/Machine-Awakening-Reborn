@@ -341,6 +341,32 @@ func pause_map():
 func restart_world():
 	get_tree().reload_current_scene()
 
+# Wall-clock intervals between gameplay frames, independent of the physics tick.
+var frame_times:Array[int] = []
+var previous_us := 0
+
+func sample_frame(now:int,playing:bool):
+	if not playing:
+		previous_us = 0
+		return
+	if previous_us==0: frame_times.clear()
+	previous_us = now
+	frame_times.append(now)
+	while frame_times.size()>2 and frame_times[1]<=now-5000000:
+		frame_times.pop_front()
+
+func _process(_dt):
+	sample_frame(Time.get_ticks_usec(),not stopped and not won)
+
+func frame_report()->String:
+	if frame_times.size()<2: return ""
+	var span := int(frame_times.back()) - frame_times[0]
+	if span<500000: return ""
+	var worst := 0
+	for i in range(1,frame_times.size()):
+		worst = maxi(worst,frame_times[i]-frame_times[i-1])
+	return "За %.1f с    •    %.0f FPS    •    самый долгий кадр  %.0f мс" % [span/1e6,(frame_times.size()-1)*1e6/span,worst/1000.0]
+
 func pause_game():
 	queue_redraw()
 	stopped = true
@@ -784,10 +810,21 @@ func alloy(x,y,w,h):
 			box(u,v,3,3,"081329")
 			box(u,v,2,1,"b0d0e9")
 
+var chrome_tiles := {}
+const CHROME_TONES = ["060b1e","26415e","597893","253855","4d6c90","a1d9e3","e2ffff","8aaaaf","657894","394563","162038","593f40","f09043","0d1d32"]
+
 func chrome(x,y,w,h):
-	var tones = ["060b1e","26415e","597893","253855","4d6c90","a1d9e3","e2ffff","8aaaaf","657894","394563","162038","593f40","f09043","0d1d32"]
-	for i in 14:
-		box(x+floori(i*w/14.0),y,ceili(w/14.0),h,tones[i])
+	var width := int(w)
+	if width>0 and width==w and width<=128:
+		if not chrome_tiles.has(width):
+			var img := Image.create(width,1,false,Image.FORMAT_RGBA8)
+			for i in 14:
+				img.fill_rect(Rect2i(floori(i*w/14.0),0,ceili(w/14.0),1),Color(CHROME_TONES[i]))
+			chrome_tiles[width] = ImageTexture.create_from_image(img)
+		draw_texture_rect(chrome_tiles[width],Rect2(x,y,w,h),false)
+	else:
+		for i in 14:
+			box(x+floori(i*w/14.0),y,ceili(w/14.0),h,CHROME_TONES[i])
 	patina(x,y,w,h,0.55)
 	if fx:
 		var shine: float = y+h*(0.32+0.29*sin(2.4*elapsed+x*0.04))
@@ -1387,10 +1424,11 @@ func selection(s:Vector2):
 		var button := pause_action(j)
 		plate(button,"092838",MINT if j==5 else "519fae")
 		centered(button.position.x,button.position.y+28,172,["Карта мира","Мир заново","Главное меню"][j-3],14,MINT if j==5 else ICE)
+	centered(x,y+320,540,frame_report(),12,ICE)
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.19.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.20.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)

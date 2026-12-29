@@ -145,13 +145,24 @@ func pulse():
 	if tablet_panel:
 		music.tick()
 		beat = fposmod(music.cursor+music.phase,8)
-	var delta := fposmod(beat-target+4,8)-4
-	var late := tablet_panel and delta>=1 and delta<=1.24 and shown_task==task and shown_index==hits and Time.get_ticks_msec()-shown_at<=100
-	shown_index = -1
-	if not cue_ready() and not late:
+	if not accept_cue(target):
 		hits = 0
 		missed = true
 		return
+	apply_hit()
+
+func accept_cue(target:int)->bool:
+	var delta := fposmod(beat-target+4,8)-4
+	var late := world_id in [4,6,8] and delta>=1 and delta<=1.24 and shown_task==task and shown_index==hits and Time.get_ticks_msec()-shown_at<=100
+	shown_index = -1
+	return cue_ready() or late
+
+func remember_cue(ready:bool):
+	shown_index = hits if ready else -1
+	shown_task = task
+	shown_at = Time.get_ticks_msec()
+
+func apply_hit():
 	missed = false
 	hits += 1
 	sound.pitch_scale = 1+0.18*hits
@@ -277,6 +288,9 @@ func _input(e):
 		if ride_to>=0: return
 	super._input(e)
 
+func _process(_dt):
+	sample_frame(Time.get_ticks_usec(),not stopped and not map_open and not won)
+
 func _physics_process(dt):
 	if stopped or map_open: return
 	queue_redraw()
@@ -347,13 +361,54 @@ func sign_at(x,y,t,c,w=138):
 	plate(Rect2(x-w/2,y-22,w,26),"060f22ef",c,5)
 	centered(x-w/2,y-4,w,t,13,c)
 
+# Two reusable arc strips per ring. Feather the edges in local units.
+var rotors := {}
+
+func spin_strip(p:Vector2,radius:float,spin:float,c:String,kind:int):
+	var key := "%d:%s:%s" % [kind,radius,c]
+	if not rotors.has(key):
+		var vertices := PackedVector3Array()
+		var colors := PackedColorArray()
+		var indices := PackedInt32Array()
+		var count := 14 if kind==2 else 16
+		var length := [0.32,0.21,0.33][kind] as float
+		var half := 2.5 if kind==0 else 1.0
+		var radii := [radius-half-0.42,radius-half+0.42,radius+half-0.42,radius+half+0.42]
+		for k in count:
+			var tint := Color(c)
+			if kind==0 and k%4: tint = Color("697b99")
+			if kind==2 and k%2==0: tint = Color("ffebbc")
+			for i in 13:
+				var unit := Vector2.from_angle(k*TAU/count+length*i/12.0)
+				var base := vertices.size()
+				for j in 4:
+					var v:Vector2 = unit*radii[j]
+					vertices.append(Vector3(v.x,v.y,0))
+					colors.append(Color(tint,0.0 if j==0 or j==3 else 1.0))
+					if i and j:
+						var a := base+j
+						indices.append_array(PackedInt32Array([a-5,a-4,a,a-5,a,a-1]))
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		arrays[Mesh.ARRAY_COLOR] = colors
+		arrays[Mesh.ARRAY_INDEX] = indices
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		rotors[key] = mesh
+	draw_mesh(rotors[key],null,Transform2D(spin,p))
+
 func ring(p:Vector2,radius:float,c,spin:float):
 	glow(p.x,p.y,radius*1.9,c+"83")
 	draw_circle(p,radius,Color("080f24"))
-	for i in 16:
-		var a := spin+i*TAU/16
-		draw_arc(p,radius-3,a,a+0.32,9,Color(c if i%4==0 else "697b99"),5,true)
-		draw_arc(p,radius*0.68,-a,-a+0.21,6,Color(c),2,true)
+	if world_id in [4,6,8] and reboot<=0:
+		spin_strip(p,radius-3,spin,c,0)
+		spin_strip(p,radius*0.68,-spin,c,1)
+	else:
+		for i in 16:
+			var a := spin+i*TAU/16
+			draw_arc(p,radius-3,a,a+0.32,9,Color(c if i%4==0 else "697b99"),5,true)
+			draw_arc(p,radius*0.68,-a,-a+0.21,6,Color(c),2,true)
 	draw_circle(p,radius*0.5,Color(c+"46"))
 	draw_circle(p,radius*0.27,Color(c))
 	draw_circle(p,radius*0.16,Color("fffbe6"))
@@ -426,8 +481,7 @@ func trap_art(p):
 func landscape(s):
 	skyline(s,(s.y-360)/2)
 	draw_set_transform(Vector2.ZERO)
-	box(0,0,s.x,s.y,"13092b64")
-	box(0,0,s.x,s.y,COLORS[row]+"1d")
+	box(0,0,s.x,s.y,Color("13092b64").blend(Color(COLORS[row]+"1d")))
 	draw_set_transform(-view.round())
 	for n in 5:
 		var y := floor_at(n)
@@ -435,6 +489,7 @@ func landscape(s):
 		var c:String = COLORS[n]
 		for k in range(floori(view.x/320),ceili((view.x+s.x)/320)+1):
 			var x := k*320
+			if x>view.x+s.x+40: continue
 			beam(x,y-308,16,308,"242b4a")
 			for j in 7: box(x+3,y-295+j*40,9,18,c+"74")
 			box(x,y-256,320,8,"091826")
@@ -464,6 +519,7 @@ func landscape(s):
 		box(a,y,b-a,2,"e6ffff")
 	for pit in PITS:
 		var y := floor_at(pit[0])
+		if y+39<view.y or y+35>view.y+s.y or absf(pit[1]-view.x-s.x/2)>s.x/2+50: continue
 		for j in 6: box(pit[1]-44+j*16,y+35,9,3,RED)
 	for p in LINKS:
 		var x:int = p[0]
@@ -477,8 +533,8 @@ func landscape(s):
 		var moving := ride_to>=0 and bot.position.x==x
 		if moving: tower.cabin(self,x,bot.position.y+15,ride_to<row,true)
 		else:
-			tower.cabin(self,x,y,false,true)
-			tower.cabin(self,x,y+HEIGHT,true,true)
+			if y+25>=view.y: tower.cabin(self,x,y,false,true)
+			if y+HEIGHT-112<=view.y+s.y: tower.cabin(self,x,y+HEIGHT,true,true)
 	for w in WALLS:
 		var y := floor_at(w[1])
 		var x:int = w[0]
@@ -486,7 +542,8 @@ func landscape(s):
 		var open := bool(flags&w[2])
 		var h := 103 if open else 304
 		alloy(x-19,y-304,38,h)
-		for i in range(0,h-14,24): lamp(x-14,y-300+i,28,MINT if open else RED)
+		for i in range(0,h-14,24):
+			if view.y-48<=y-300+i and y-300+i<=view.y+s.y+48: lamp(x-14,y-300+i,28,MINT if open else RED)
 		if w[2]: sign_at(x,y-152,"Открыто" if open else "Нужен "+symbols[w[2]],MINT if open else GOLD,112)
 	draw_water(s)
 	for p in TRAPS:
@@ -551,9 +608,7 @@ func rhythm(s):
 		if floori(beat)==i: box(x,-15,44,4,"ffffff")
 	var ready := cue_ready()
 	if world_id in [4,6,8]:
-		shown_index = hits if ready else -1
-		shown_task = task
-		shown_at = Time.get_ticks_msec()
+		remember_cue(ready)
 	plate(Rect2(-175,0,350,70),GOLD if ready else INK,GOLD)
 	centered(-175,43,350,"ЖМИ" if ready else "Жди долю "+str(pattern()[hits]+1),23,INK if ready else GOLD)
 	centered(-90,105,180,"Закрыть",15,ICE)

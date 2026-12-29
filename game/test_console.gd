@@ -61,6 +61,32 @@ func run():
 		if r.hits!=1 or r.missed:
 			quit(104)
 			return
+		if level=="core":
+			r.task = 8
+			r.motif = 73
+			r.hits = 0
+			r.release_time = 0
+			r.remember_cue(true)
+			r.music.cursor = 1
+			r.music.phase = 0.08
+			r.pulse()
+			if r.hits!=1 or r.missed or absf(r.deadline-4.0)>0.001:
+				quit(125)
+				return
+		r.sample_frame(0,false)
+		for k in 401: r.sample_frame(1000+k*20000,true)
+		var report:String = r.frame_report()
+		if not report.contains("50 FPS") or not report.contains("20 мс") or not report.contains("5.0"):
+			quit(126)
+			return
+		r.sample_frame(11000000,false)
+		if r.frame_report()!=report:
+			quit(127)
+			return
+		r.sample_frame(15000000,true)
+		if r.frame_report()!="":
+			quit(128)
+			return
 		r.queue_free()
 		await process_frame
 		if root.content_scale_mode!=mode:

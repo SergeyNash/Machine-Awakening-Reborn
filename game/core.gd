@@ -94,7 +94,7 @@ func pulse():
 	beat = fposmod(music.cursor+music.phase,8)
 	var seq := pattern()
 	var delta := fposmod(beat-seq[hits]+4,8)-4
-	if not cue_ready():
+	if not accept_cue(seq[hits]):
 		hits = 0
 		deadline = -1
 		missed = true
@@ -109,7 +109,7 @@ func pulse():
 		sound.pitch_scale = 1.65
 		sound.play()
 		return
-	super.pulse()
+	apply_hit()
 	if task==8:
 		deadline = music.cursor+music.phase-delta+seq[hits]-seq[hits-1]+1.0
 
@@ -152,9 +152,12 @@ func heart(p:Vector2,r:float,charge:int):
 	for j in 3:
 		var radius := r*(0.94-j*0.16)
 		draw_arc(p,radius,0,TAU,92,Color("745242"),6,true)
-		for k in 14:
-			var a := k*TAU/14+elapsed*(0.16+j*0.11)*(-1 if j==1 else 1)
-			draw_arc(p,radius,a,a+0.33,10,Color(SUN if k%2 else "ffebbc"),2,true)
+		if reboot<=0:
+			spin_strip(p,radius,elapsed*(0.16+j*0.11)*(-1 if j==1 else 1),SUN,2)
+		else:
+			for k in 14:
+				var a := k*TAU/14+elapsed*(0.16+j*0.11)*(-1 if j==1 else 1)
+				draw_arc(p,radius,a,a+0.33,10,Color(SUN if k%2 else "ffebbc"),2,true)
 	for i in 7:
 		var a := -PI/2+i*TAU/7
 		var b := p+Vector2.from_angle(a)*r*0.79
@@ -255,6 +258,7 @@ func rhythm(s):
 	var seq := pattern()
 	var target:int = seq[hits]
 	var ready := elapsed>=release_time and cue_ready()
+	remember_cue(ready)
 	var col:String = [SUN,CYAN_CORE,MINT][verse]
 	var name_line:String = ["Твой ритм из Ремцеха" if personal else "Ритм Ремцеха","Ответ города","Общий пульс"][verse]
 	centered(0,31,600,"ЯДРО     /     "+str(verse+1)+" из 3     •     "+name_line,19,col)

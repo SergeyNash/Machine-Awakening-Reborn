@@ -58,6 +58,12 @@ func _physics_process(dt):
 		distance += dt*(230+count_bits(flags&7)*60)*(1-smoothstep(0,2.4,reboot))
 	super._physics_process(dt)
 
+func interaction_hint()->String:
+	for u in volley.shots:
+		if u*volley.width>=bot.position.x-view.x-23:
+			return "Стрелы справа • два прыжка" if row==1 and volley.shots.size()==2 and volley.shots[0]*volley.width>=bot.position.x-view.x-23 else "Стрела справа • прыгай"
+	return ""
+
 func moving_hit()->bool:
 	return train_hit() or (bot.position.y>floor_at(row)-45 and volley.hits(bot.position.x-view.x))
 
@@ -73,16 +79,25 @@ func diagram(s):
 		if i: box(x-42,71,1,170,"99cbff48")
 	draw_set_transform(Vector2.ZERO)
 
+var tunnel_tile:ImageTexture
+var tile_height := 0
+
 func tunnel(s):
-	box(0,0,s.x,s.y,"030b1d")
-	for i in range(-1,ceili(s.x/190)+2):
-		var x := i*190-fposmod(distance*0.28+view.x*0.19,190)
-		box(x,0,182,s.y,"10223a")
+	if tile_height!=ceili(s.y):
+		tile_height = ceili(s.y)
+		var img := Image.create(190,tile_height,false,Image.FORMAT_RGBA8)
+		img.fill(Color("030b1d"))
+		img.fill_rect(Rect2i(0,0,182,tile_height),Color("10223a"))
 		for j in 9:
-			box(x+8,12+j*41,164,37,"142840")
-			box(x+20,15+j*41,138,2,"33506a")
+			img.fill_rect(Rect2i(8,12+j*41,164,37),Color("142840"))
+			img.fill_rect(Rect2i(20,15+j*41,138,2),Color("33506a"))
+		tunnel_tile = ImageTexture.create_from_image(img)
+	var offset := fposmod(distance*0.28+view.x*0.19,190)
+	for i in range(ceili(s.x/190)+1):
+		draw_texture(tunnel_tile,Vector2(i*190-offset,0))
 	for i in range(-1,ceili(s.x/370)+2):
 		var x := i*370-fposmod(distance+view.x*0.7,370)
+		if x+271<0 or x-17>s.x: continue
 		beam(x,0,35,410,"20344b")
 		for j in 4:
 			box(x-17,60+j*90,62,7,"081527")
@@ -197,8 +212,8 @@ func landscape(s):
 		if ride_to>=0 and bot.position.x==x:
 			tower.cabin(self,x,bot.position.y+15,ride_to<row,true)
 		else:
-			tower.cabin(self,x,y,false,true)
-			tower.cabin(self,x,y+HEIGHT,true,true)
+			if y+25>=view.y: tower.cabin(self,x,y,false,true)
+			if y+HEIGHT-112<=view.y+s.y: tower.cabin(self,x,y+HEIGHT,true,true)
 	for w in WALLS:
 		var x:int = w[0]
 		var y := floor_at(w[1])

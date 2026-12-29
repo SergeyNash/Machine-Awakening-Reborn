@@ -20,6 +20,20 @@ func capture():
 	room.reactor_status = 8
 	room.show_page("tower")
 	await shot(room,"-tower")
+	room.screen = ""
+	room.passed = true
+	room.active = 73
+	room.duo = 20
+	room.elapsed = 3.2
+	room.music.freeze_audio()
+	for frame in [[3930,2,0.06,"press"],[9470,7,0.46,"rotor"],[11270,0,0.24,"beam"]]:
+		room.bot.position = Vector2(frame[0],247)
+		room.scroll = frame[0]-root.get_visible_rect().size.x*0.29
+		room.terrain.update(room,room.bot.position,root.get_visible_rect().size)
+		room.music.cursor = frame[1]
+		room.music.phase = frame[2]
+		room.works.sync(room)
+		await shot(room,"-"+frame[3])
 	room.queue_free()
 	await process_frame
 	for level in ["train","prism","core"]:
@@ -36,6 +50,16 @@ func capture():
 			r.elapsed = 3.2
 			r.beat = 0.2
 			await shot(r,"-"+level+str(place[1]))
+		if level=="train":
+			r.home = Vector2i(2640,2)
+			r.restore()
+			r.view = r.focus()
+			r.scroll = r.view.x
+			r.last_node = 2
+			r.flags = 2
+			r.switch_time = r.elapsed-0.39
+			await shot(r,"-activation")
+			r.last_node = 0
 		if level=="prism":
 			r.stopped = true
 			await shot(r,"-pause")

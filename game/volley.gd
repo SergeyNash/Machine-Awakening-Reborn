@@ -28,12 +28,27 @@ func draw(r,left:float,y:float):
 		var x := left+u*width
 		if x>left+width+16: continue
 		var p := Vector2(x,y)
-		r.glow(x,y,34,"ff53269d")
-		for j in 3:
-			r.draw_line(p+Vector2(12,j*4-4),p+Vector2(29+j%2*14,j*4-4),Color("ff722c96"),2)
-		r.box(x-6,y-3,21,6,"320d1b")
-		r.box(x-6,y-1,21,2,"fff2aa")
+		# The bright blade is centred on the hit test. The wake fades behind it.
+		var jet := 5.0*sin(39*r.elapsed)
+		if r.fx:
+			r.glow(x+4,y,39,"ff4815ae")
+			r.draw_colored_polygon(PackedVector2Array([p+Vector2(12,-4),p+Vector2(61+jet,0),p+Vector2(12,4)]),Color("ff500d90"))
+			for j in 3:
+				var age := fposmod(r.elapsed*6+j*0.37,1)
+				var a := p+Vector2(20+age*38,(j-1)*age*9)
+				r.draw_line(a,a+Vector2(9,0),Color(1,0.64,0.18,1-age),1.5)
+		r.box(x-8,y-5,25,10,"160c20")
+		r.box(x-4,y-3,21,6,"e34515")
+		r.box(x-4,y-1,31+jet,2,"fff2aa")
 		for d in [-1,1]:
-			r.draw_colored_polygon(PackedVector2Array([p+Vector2(5,0),p+Vector2(12,7*d),p+Vector2(18,7*d),p+Vector2(13,0)]),Color("ff682e"))
-			r.draw_colored_polygon(PackedVector2Array([p+Vector2(-16,0),p+Vector2(1,10*d),p+Vector2(-3,0)]),Color("ffecab" if d<0 else "ff6832"))
-			r.draw_line(p+Vector2(-15,0),p+Vector2(1,10*d),Color("ff522a"),1.5)
+			var v := Vector2(0,d)
+			var tip := p-Vector2(19,0)
+			var wing := p+Vector2(2,0)+v*11
+			var notch := p-Vector2(3,0)
+			r.draw_colored_polygon(PackedVector2Array([tip,wing,notch]),Color("ffefb0" if d<0 else "ff7025"))
+			r.draw_polyline(PackedVector2Array([tip,wing,notch]),Color("641326"),2)
+			r.draw_line(tip,wing,Color("fffedf" if d<0 else "ff4925"),1)
+			r.draw_colored_polygon(PackedVector2Array([p+Vector2(5,0)+v*3,p+Vector2(13,0)+v*9,p+Vector2(20,0)+v*9,p+Vector2(15,0)+v*3]),Color("ff832c"))
+		r.draw_line(p-Vector2(16,0),p+Vector2(3,0),Color.WHITE,2)
+		for j in 2:
+			r.box(x+3+j*5,y-4,2,8,"ffbb58")

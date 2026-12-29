@@ -1002,15 +1002,9 @@ func machine():
 			mist(x+(-19 if x<410 else 19),py-19)
 	for i in 4:
 		alloy(LEFT+i*61,py-10,61,23)
-	box(LEFT,py+10,244,18,"0b0c1a")
 	var warn := music.hit(music.cursor+1) and music.phase>0.42
-	for i in 10:
-		var x := LEFT+2+i*24
-		for n in 14:
-			box(x+12-n,py+11+n,12,1,"ff5321" if warn else ("ffbe2d" if n<9 else "ed8820"))
-	patina(LEFT,py+10,244,18,0.9)
-	for i in 10:
-		lamp(LEFT+6+i*24,py+27,13,"ff6b15" if warn else "ffa126")
+	var impact := 1.0-smoothstep(0,0.42,music.phase) if music.hit(music.cursor) else 0.0
+	press_face(410,py+28,244,"ff5728" if warn else "ffbb32",warn,impact)
 	if music.hit(music.cursor) and music.phase<0.7 and fx:
 		for i in 22:
 			var t := music.phase*0.375
@@ -1428,7 +1422,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.20.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.21.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1653,19 +1647,19 @@ func line_art():
 	for i in 2:
 		var x:int = RAMS[i]
 		var y := 142+116*depth(i)
-		var tint := GOLD if y>180 else MINT
+		var pattern := press_mask(i,draft if panel else duo)
+		var beat_index := posmod(music.cursor,8)
+		var dropping := music.cursor>=0 and bool(pattern&(1<<((beat_index+1)%8))) and music.phase>0.42
+		var impact := 1.0-smoothstep(0,0.42,music.phase) if music.cursor>=0 and pattern&(1<<beat_index) else 0.0
+		var tint := "ff632e" if dropping else GOLD if y>180 else MINT
 		for dx in [-42,22]:
 			chrome(x+dx,66,20,y-90)
 			alloy(x+dx-5,65,30,31)
 		alloy(x-68,46,136,28)
 		alloy(x-59,y-30,118,30)
-		box(x-59,y-15,118,13,INK)
-		for j in 9:
-			draw_line(Vector2(x-56+j*13,y-3),Vector2(x-49+j*13,y-14),Color(tint),6)
-		lamp(x-59,y-2,118,tint)
+		press_face(x,y,118,tint,dropping,impact)
 		plate(Rect2(x-69,46,138,46),INK,tint)
 		centered(x-68,61,136,"01  •  ПУЛЬТ" if i==0 else "02  •  +2 ДОЛИ",12,tint)
-		var pattern := press_mask(i,draft if panel else duo)
 		for j in 8:
 			var left := x-63+j*16
 			var strike := bool(pattern & (1<<j))
@@ -1702,6 +1696,84 @@ func mixer_hud(x,y):
 var switch_time := -10.0
 var switch_point := Vector2.ZERO
 
+# The collision and the tell are driven by the caller's existing beat state.
+func laser_column(x:float,top:float,bottom:float,hot:bool,warning:bool):
+	var c := "ff4032" if hot else GOLD if warning else MINT
+	var height := bottom-top
+	var pulse := 0.5+0.5*sin(elapsed*18)
+	if hot:
+		box(x-10,top,20,height,"ff31151f")
+		box(x-6,top,12,height,"ff261b74")
+		box(x-3,top,6,height,c)
+		box(x-1,top,2,height,"fff9c9")
+		if fx:
+			glow(x,(top+bottom)*0.5,83,"ff462453")
+			for i in 4:
+				var y := top+fposmod(elapsed*187+i*height/4,height-11)
+				box(x+(-6 if i%2 else 4),y,2,10,"ffbb62")
+			metal_sparks(x,bottom,19,elapsed,8)
+	elif warning:
+		for i in 10:
+			box(x-1.5,top+(i+0.16)*height/10,3,height*0.055,c)
+		for d in [-1,1]:
+			var p := Vector2(x+d*(10+5*pulse),top+height/2)
+			draw_polyline(PackedVector2Array([p+Vector2(d*5,-6),p,p+Vector2(d*5,6)]),Color(c),2)
+	for d in [1,-1]:
+		var y := top if d==1 else bottom
+		box(x-17,y-(7 if d==1 else 0),34,7,"03101f")
+		for side in [-1,1]:
+			var a := Vector2(x+side*7,y)
+			draw_line(a,a+Vector2(side*8,-d*6),Color("8da6c2"),4)
+			draw_line(a,a+Vector2(side*5,-d*4),Color(c),2)
+		box(x-7,y-2,14,4,c)
+		if hot or warning:
+			glow(x,y,36+9*pulse,c)
+			box(x-4,y-1,8,2,"fffce2")
+		else:
+			box(x-3,y-2,6,4,INK)
+
+func metal_sparks(x:float,y:float,reach:float,clock:float,count:int):
+	if not fx: return
+	for j in count:
+		var age := fposmod(clock*3.4+j*0.38197,1)
+		var d := -1 if j%2 else 1
+		var v := Vector2(d*reach*(0.6+(j*13%9)*0.09),-reach*(1.1+(j*5%7)*0.27))
+		var p := Vector2(x,y)+v*age+Vector2(0,age*age*reach*2.7)
+		if p.y<y:
+			draw_line(p,p+Vector2(v.x,v.y+age*reach*5.4)*0.13,Color("ffdb79" if j%3 else "fffde2",1-age),1.6)
+
+func press_face(x:float,y:float,w:float,c:String,warning:bool,impact:float):
+	var half := w/2
+	var left := x-half
+	var n := 10 if w>150 else 5
+	var pitch := (w-8)/n
+	box(left,y-19,w,19,INK)
+	box(left+1,y-19,w-2,1,"b0c2d5")
+	for j in n:
+		var p := Vector2(left+4+j*pitch,y-4)
+		var strip := PackedVector2Array([p,p+Vector2(10,0),p+Vector2(19,-13),p+Vector2(9,-13)])
+		draw_colored_polygon(strip,Color(c))
+		draw_line(strip[3],strip[2],Color("fffbe6aa"),1)
+	box(left+2,y-2,w-4,2,c)
+	box(x-13,y-2,26,1,"fffbd9")
+	for side in [-1,1]:
+		var edge:float = x+side*(half-4)
+		box(edge-3,y-31,6,11,"071522")
+		box(edge-2,y-29,4,7,c)
+		box(edge-6,259,12,3,c)
+		if warning:
+			for i in 2:
+				var a := Vector2(edge,y+13+11*i+5*sin(elapsed*17))
+				if a.y<255:
+					draw_polyline(PackedVector2Array([a+Vector2(-6,-4),a,a+Vector2(6,-4)]),Color(GOLD),2)
+		if impact>0 and fx:
+			glow(edge,258,58*impact,"ff862ba9")
+			metal_sparks(edge,258,30,elapsed,7)
+	if impact>0:
+		box(left,259,w,2,Color("fff2ac",impact))
+	elif warning:
+		for j in n: box(left+5+j*pitch,260,pitch-8,2,GOLD)
+
 func discharge(origin:Vector2,t:float,c:String):
 	if t<0 or t>1.65: return
 	var energy := 1.0-smoothstep(0.08,1.65,t)
@@ -1719,6 +1791,15 @@ func discharge(origin:Vector2,t:float,c:String):
 		glow(b.x,b.y,42,Color(c,energy))
 		draw_circle(b,5*energy,Color.WHITE)
 	if not fx: return
+	var lock := smoothstep(0.0,0.48,t)
+	for i in 8:
+		var angle := TAU*i/8+0.44*(1-lock)
+		var v := Vector2.from_angle(angle)
+		var pos := origin+v*(82-34*lock+18*smoothstep(0.64,1.3,t))
+		var tint := Color(c,energy*0.93)
+		draw_arc(origin,origin.distance_to(pos),angle-0.18,angle+0.18,10,tint,3)
+		draw_line(pos+v*5,pos+v*12,tint,2)
+		draw_circle(pos,2.4*energy,Color(1,1,1,energy))
 	for i in 34:
 		var v := Vector2(70+i*59%167,0).rotated(i*2.4)
 		var pt := origin+v*t+Vector2(0,121*t*t)

@@ -462,10 +462,7 @@ func trap_art(p):
 		chrome(x-7,y-323,14,160)
 		alloy(x-24,y-174,48,20)
 		lamp(x-16,y-157,32,c)
-		if hot or t>=7:
-			box(x-8,y-143,16,136,c+"33")
-			box(x-2,y-143,4,136,c)
-			if hot: box(x-1,y-143,2,136,"fffcd8")
+		laser_column(x,y-142,y-8,hot,t>=7)
 	else:
 		for i in 8:
 			var h := fposmod(elapsed*2+i*0.13,1)
@@ -794,10 +791,39 @@ func draw_activation():
 			for i in 17:
 				var pos := Vector2(fposmod(i*113-650*t*t,get_viewport_rect().size.x),83+i*9)
 				draw_line(pos,pos+Vector2(75*power,0),Color(0.6,0.94,1,0.55*(1-power)),2)
-		5,6:
+		5:
+			for i in 3:
+				var age := clampf(t-i*0.16,0,1.3)
+				var arc := PackedVector2Array()
+				for j in 41:
+					var v := Vector2.from_angle(j*TAU/40)*(12+age*134)
+					arc.append(p+Vector2(v.x,v.y*0.29+54))
+				draw_polyline(arc,Color(c,0.87*(1-age/1.3)),2)
+			if fx:
+				for i in 12:
+					var age := clampf(t-i*0.043,0,1)
+					var a := p+Vector2((i*57%150)-75+9*sin(i+5*age),55-163*age)
+					draw_circle(a,2+i%4,Color("caffff",1-age),false,1)
+		6:
+			var spectrum := ["ff576d","ff995d","ffdf54","52ffa5","5afffa","649bff","d680ff"]
 			for i in 7:
-				var dir := Vector2(410,0).rotated(-0.9+power*0.72+i*0.08)
-				draw_line(p,p+dir,Color(COLORS[i%5],0.65*(1-power)),6)
+				var dir := Vector2(410*minf(1,4*t),0).rotated(-0.9+power*0.72+i*0.08)
+				draw_line(p,p+dir,Color(spectrum[i],0.72*(1-power)),5)
+		7:
+			for side in [-1,1]:
+				var bolt := PackedVector2Array([p])
+				for j in range(1,10):
+					var dy := sin(j*24+floorf(t*17))*17*(1-power)
+					bolt.append(p+Vector2(side*j*31*minf(1,t*3),dy+4*j))
+				draw_polyline(bolt,Color(c,0.42*(1-power)),7)
+				draw_polyline(bolt,Color("f7ffff",1-power),2)
+		8:
+			for i in 7:
+				var age := clampf((t-i*0.055)*0.95,0,1)
+				var v := Vector2.from_angle(TAU*i/7-PI/2)
+				var a := p+v*lerpf(160,27,smoothstep(0,1,age))
+				draw_line(a,a+v*18,Color(c,1-age),3)
+				draw_circle(a,4*(1-age),Color.WHITE)
 
 func advance_ride(dt:float)->float:
 	return minf(1,travel+dt/1.5)

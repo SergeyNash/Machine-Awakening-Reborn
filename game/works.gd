@@ -183,7 +183,15 @@ func paint(r):
 			r.box(9010+n*30,302,16,2,"ff894a")
 	if r.onscreen(9490,9760):
 		r.chrome(9619,0,22,157)
-		r.draw_arc(HUB,99,0,TAU,64,Color("3b7590"),2)
+		r.draw_arc(HUB,99,0,TAU,72,Color("030d20"),8)
+		r.draw_arc(HUB,99,0,TAU,72,Color("527895"),2)
+		var danger := arm.y>208
+		r.draw_arc(HUB,99,PI*0.27,PI*0.73,28,Color(RED if danger else AMBER),4)
+		for j in 3:
+			var a := PI*(0.39+j*0.11)
+			var p := HUB+Vector2.from_angle(a)*83
+			var v := Vector2.from_angle(a+PI/2)
+			r.draw_polyline(PackedVector2Array([p-v*4+v.orthogonal()*4,p+v*3,p-v*4-v.orthogonal()*4]),Color(RED if danger else AMBER),2)
 		for j in 32:
 			var v := Vector2.DOWN.rotated(j*TAU/32)
 			r.draw_line(HUB+v*92,HUB+v*98,Color(AMBER if j%4==0 else "5490a8"),3)
@@ -205,12 +213,19 @@ func paint(r):
 		for j in 8:
 			var pin := HUB+axis.rotated(j*TAU/8)*15
 			r.draw_circle(pin,2,Color("b1d6db"))
-		r.glow(arm.x,arm.y,50,"ff3b2577")
+		r.glow(arm.x,arm.y,55,"ff421ac0" if danger else "ff952773")
+		r.draw_circle(arm,17,Color("070e21"))
 		for j in 10:
 			var v := axis.rotated(j*TAU/10+phase*PI)
-			r.draw_colored_polygon(PackedVector2Array([arm+v.rotated(-0.23)*13,arm+v*19,arm+v.rotated(0.31)*14]),Color("ff9460"))
-		for part in [[15,"351423"],[13,RED],[10,"8b2422"],[7,"ffaf38"],[4,"fff5c3"]]:
+			var tooth := arm+v*21
+			var root := arm+v.rotated(-0.31)*14
+			r.draw_colored_polygon(PackedVector2Array([root,tooth,arm+v.rotated(0.13)*14]),Color("fc7139" if danger else "f4b655"))
+			r.draw_line(root,tooth,Color("fff2cc"),1.4)
+		for part in [[14,"768daa"],[12,"09152b"],[9,RED if danger else AMBER],[6,"511b2a"],[3,"fff5c3"]]:
 			r.draw_circle(arm,part[0],Color(part[1]))
+		if arm.y>241:
+			r.metal_sparks(arm.x,260,32,r.elapsed,10)
+			r.glow(arm.x,258,41,"ff832aae")
 	if r.onscreen(9880,10150):
 		r.box(9900,262,232,140,"021022")
 		for i in range(0,int(length),29):
@@ -256,14 +271,7 @@ func paint(r):
 		r.alloy(x-26,92,52,29)
 		for y in [116,262]:
 			r.lamp(x-16,y,32,c)
-		if pulses[i]:
-			r.box(x-8,122,16,139,"ff373858")
-			r.box(x-3,122,6,139,RED)
-			r.box(x-1,122,2,139,"fffaca")
-			r.glow(x,185,84,"ff483663")
-		elif warning[i]:
-			for k in 9:
-				r.box(x-1,124+k*15,2,7,c)
+		r.laser_column(x,123,261,pulses[i],warning[i])
 		signboard(r,x,54,"ПУЛЬТ   0"+str(i+1),c,122)
 		var pattern:int = r.active if i==0 else r.duo
 		for k in 8:

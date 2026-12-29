@@ -1279,8 +1279,8 @@ func hud(s,y0):
 			box(x,34,21,2,"51472a")
 			box(x,34,21*music.phase,2,GOLD)
 	if second() and not music.diagnostics and not panel and duo:
-		plate(Rect2(cx-123,101,246,24),"031827ef","54849a")
-		centered(cx-123,117,246,"Пресс 02 повторяет 01 через 2 доли",12,ICE)
+		plate(Rect2(cx-123,39,246,23),"031827ef","54849a")
+		centered(cx-123,55,246,"Пресс 02 повторяет 01 через 2 доли",12,ICE)
 	var pause_pos:Vector2 = controls()[3]
 	plate(Rect2(pause_pos-Vector2(16,16),Vector2(32,32)),"032132ee",ICE,5)
 	for dx in [-5,2]:
@@ -1422,7 +1422,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.21.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.21.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1525,18 +1525,21 @@ func exit_art():
 				draw_polyline(PackedVector2Array([p+Vector2(-6,4),p+Vector2(0,-2),p+Vector2(6,4)]),Color(MINT),2,true)
 
 func milestone(x:int,n:int):
-	if not onscreen(x-30,x+30):
+	if not onscreen(x-64,x+30):
 		return
 	var live := passed and checkpoint>=x
+	# Keep the checkpoint foot at the saved coordinate, clear of console 02.
+	var post := x-32 if x==3840 else x
+	if post!=x: draw_line(Vector2(x,257),Vector2(post,241),Color("7295a1"),3)
 	var col := MINT if live else "7295a1"
-	box(x-3,214,6,48,"091729")
-	box(x-1,216,2,43,col)
-	plate(Rect2(x-14,206,28,21),INK,col,4)
+	box(post-3,214,6,28 if post!=x else 48,"091729")
+	box(post-1,216,2,26 if post!=x else 43,col)
+	plate(Rect2(post-14,206,28,21),INK,col,4)
 	if live:
-		tick_icon(Vector2(x,217),col)
-		glow(x,217,27,"43ffe088")
+		tick_icon(Vector2(post,217),col)
+		glow(post,217,27,"43ffe088")
 	else:
-		centered(x-14,221,28,"%02d" % n,11,col)
+		centered(post-14,221,28,"%02d" % n,11,col)
 	lamp(x-8,258,16,col)
 
 func result_hud(s:Vector2):
@@ -1658,15 +1661,15 @@ func line_art():
 		alloy(x-68,46,136,28)
 		alloy(x-59,y-30,118,30)
 		press_face(x,y,118,tint,dropping,impact)
-		plate(Rect2(x-69,46,138,46),INK,tint)
-		centered(x-68,61,136,"01  •  ПУЛЬТ" if i==0 else "02  •  +2 ДОЛИ",12,tint)
+		plate(Rect2(x-69,65,138,44),INK,tint)
+		centered(x-68,79,136,"01  •  ПУЛЬТ" if i==0 else "02  •  +2 ДОЛИ",12,tint)
 		for j in 8:
 			var left := x-63+j*16
 			var strike := bool(pattern & (1<<j))
-			box(left,66,14,17,GOLD if strike else "14364b")
-			centered(left,79,14,str(j+1),11,INK if strike else ICE)
+			box(left,83,14,17,GOLD if strike else "14364b")
+			centered(left,96,14,str(j+1),11,INK if strike else ICE)
 			if music.cursor>=0 and music.cursor%8==j:
-				box(left,85,14,4,"ffffff")
+				box(left,102,14,4,"ffffff")
 
 func mix_key(i:int)->Rect2:
 	var s := get_viewport_rect().size

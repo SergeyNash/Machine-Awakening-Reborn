@@ -31,7 +31,11 @@ func go(x:int):
 				elif field[1]<3420 or field[0]!=2:
 					var phase := fposmod(r.beat+field[2],8)
 					if phase<3.35 or phase>5.1: wait = true
-		if r.world_id==6 and r.nearby()>=0 and r.bot.is_on_floor(): r.interact()
+		if r.world_id==6 and r.nearby()>=0 and r.bot.is_on_floor():
+			var mirror:int = r.nearby()
+			if r.paired(mirror) and r.angles.get(mirror,-1)==r.MIRRORS[mirror][2]:
+				r.touch(9,r.controls()[2]-Vector2(183,0),true)
+			else: r.interact()
 		if r.has_method("can_start"):
 			for crossing in r.CROSSINGS:
 				var gap:float = (crossing[1]-px)*d
@@ -39,7 +43,7 @@ func go(x:int):
 		for p in r.TRAPS:
 			if p[0]!=r.row: continue
 			var ahead:float = (p[1]-px)*d
-			if p[2]>=4 and ahead>146 and ahead<159:
+			if p[2] in [4,6] and ahead>146 and ahead<159:
 				var phase := fposmod(r.beat+p[3],8)
 				if not r.safe_start(p) or phase> (4.05 if p[2]>=6 else 3.6): wait = true
 			if p[2]==0 and ahead>70 and ahead<85:
@@ -49,6 +53,10 @@ func go(x:int):
 				wait = true
 				if r.bot.is_on_floor(): r.interact()
 			if p[2] in [1,2] and ahead>75 and ahead<83 and r.bot.is_on_floor(): r.jump=0.13
+		if r.world_id==4 and r.bot.is_on_floor():
+			for u in r.volley.shots:
+				var gap:float = u-(px-r.view.x)/r.volley.width
+				if gap>0 and gap<0.17: r.jump=0.13
 		for p in r.PITS:
 			var ahead:float = (p[1]-px)*d
 			if p[0]==r.row and ahead>78 and ahead<85 and r.bot.is_on_floor(): r.jump=0.13
@@ -62,6 +70,9 @@ func go(x:int):
 func use(x:int):
 	await go(x)
 	r.touch(7,r.controls()[2]-Vector2(101,0),true)
+	if r.world_id==8 and x in [3930,3950] and (roundi(r.bot.position.x)!=x or r.magnetic()!=(x==3950)):
+		quit(108)
+		return
 	for i in (1900 if r.world_id==8 else 430):
 		if r.world_id in [7,8] and r.magnetic() and r.travel>=0.5 and not r.flipped and r.ready_now():
 			r.touch(7,r.controls()[2]-Vector2(101,0),true)

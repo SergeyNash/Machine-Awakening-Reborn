@@ -6,7 +6,7 @@ const RED = "ff634c"
 const START = 8940
 const END = 9350
 const HUB = Vector2(9630,157)
-const GUN = 11100
+var volley := preload("res://volley.gd").new()
 const BEAMS = [11420,11670]
 var phase := 0.0
 var rail:StaticBody2D
@@ -34,7 +34,7 @@ func sync(room):
 	length = 232*(smoothstep(1,2,phase)-smoothstep(6.5,7.5,phase))
 	rail.position = Vector2(9900+length-116,270)
 	rail.collision_layer = int(length>0)
-	round_x = GUN-60*phase
+
 	for i in 2:
 		var mask:int = room.active if i==0 else room.duo
 		var k := floori(phase)
@@ -42,6 +42,9 @@ func sync(room):
 		warning[i] = (mask & (1<<((k+1)%8)))!=0 and room.music.phase>=0.35
 
 func carry(r,dt)->bool:
+	if r.cooldown<=0:
+		volley.advance(absf(r.bot.position.x-10990),180,1,r.get_viewport_rect().size.x,dt)
+	round_x = r.scroll+volley.shots[0]*volley.width if not volley.shots.is_empty() else -1000.0
 	var b:CharacterBody2D = r.bot
 	if travelled and not attached:
 		if b.position.x>END or b.position.x<9300: return false
@@ -83,7 +86,7 @@ func danger(p:Vector2)->bool:
 		return true
 	if absf(p.x-10600)<24 and phase<3:
 		return true
-	if phase<4 and absf(p.x-round_x)<21 and absf(p.y-242)<25:
+	if absf(p.x-round_x)<23 and absf(p.y-242)<25:
 		return true
 	for i in 2:
 		if pulses[i] and absf(p.x-BEAMS[i])<13:
@@ -119,7 +122,7 @@ func advice(x:float)->String:
 	if x<9780: return "Проходи, когда лопасть уходит вверх"
 	if x<10200: return "Дождись полного выдвижения моста"
 	if x<10700: return "Дождись, пока погаснет дуга"
-	if x<11180: return "Перепрыгни стрелу или пережди залп"
+	if x<11180: return "Перепрыгни стрелу справа"
 	return "Проходи между ударами пульта"
 
 func signboard(r,x,y,title,c,w=144):
@@ -242,31 +245,9 @@ func paint(r):
 					p = q
 			r.glow(10600,170,96,"3b97ff83")
 		signboard(r,10600,59,"РАЗРЯД" if phase<3 else "ИСКРЫ" if phase>=7 else "СВОБОДНО",c,116)
+	volley.draw(r,r.scroll,242)
 	if r.onscreen(10780,11170):
-		var charging := phase>=7
-		var recoil := 7*maxf(0,1-phase*3)
-		r.chrome(GUN-8,0,16,209)
-		r.alloy(GUN-23,191,46,26)
-		r.alloy(GUN-3+recoil,212,37,48)
-		r.chrome(GUN-8+recoil,227,29,30)
-		r.box(GUN-9+recoil,235,22,14,"041123")
-		for j in 3:
-			r.lamp(GUN+14,217+j*7,14,AMBER if phase>=7+j*0.3 else "487a91")
-		for j in 18:
-			r.box(10860+j*13,242,7,2 if charging else 1,AMBER if charging else "ce77567a")
-		if charging: r.glow(GUN-8,242,44,"ff7a3388")
-		if phase<4:
-			var p := Vector2(round_x,242)
-			r.glow(round_x,242,34,"ff53269d")
-			for j in 3:
-				r.draw_line(p+Vector2(12,j*4-4),p+Vector2(29+j%2*14,j*4-4),Color("ff722c96"),2)
-			r.box(round_x-6,239,21,6,"320d1b")
-			r.box(round_x-6,241,21,2,"fff2aa")
-			for d in [-1,1]:
-				r.draw_colored_polygon(PackedVector2Array([p+Vector2(5,0),p+Vector2(12,7*d),p+Vector2(18,7*d),p+Vector2(13,0)]),Color("ff682e"))
-				r.draw_colored_polygon(PackedVector2Array([p+Vector2(-16,0),p+Vector2(1,10*d),p+Vector2(-3,0)]),Color("ffecab" if d<0 else "ff6832"))
-				r.draw_line(p+Vector2(-15,0),p+Vector2(1,10*d),Color("ff522a"),1.5)
-		signboard(r,10944,136,"ПРЫГАЙ   ↑" if phase<4 else "ЗАЛП   ←" if phase>7 else "СВОБОДНО",AMBER if phase<4 or phase>7 else AQUA)
+		signboard(r,10944,136,"СТРЕЛА   •   ПРЫГАЙ",AMBER,174)
 	for i in 2:
 		var x:int = BEAMS[i]
 		if not r.onscreen(x-100,x+100): continue

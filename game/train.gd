@@ -40,13 +40,26 @@ func pattern()->Array:
 		4: return [1,3,5,7]
 	return [0,2,3,5,6]
 
+var volley := preload("res://volley.gd").new()
+
+func restore():
+	volley.reset()
+	super.restore()
+
 func _physics_process(dt):
 	if not stopped and not map_open and not task:
+		if ride_to>=0:
+			volley.reset()
+		elif cooldown<=0 and reboot<=0:
+			for p in TRAPS:
+				if p[0]==row and p[2] in [5,7]:
+					var double:bool = p[2]==7
+					volley.advance(absf(bot.position.x-p[1]),245 if double else 210,2 if double else 1,get_viewport_rect().size.x,dt)
 		distance += dt*(230+count_bits(flags&7)*60)*(1-smoothstep(0,2.4,reboot))
 	super._physics_process(dt)
 
 func moving_hit()->bool:
-	return train_hit()
+	return train_hit() or (bot.position.y>floor_at(row)-45 and volley.hits(bot.position.x-view.x))
 
 func map_pos(x,n)->Vector2:
 	return Vector2(59+x*0.109,90+n*66)
@@ -196,9 +209,14 @@ func landscape(s):
 		for j in range(0,h-10,22): lamp(x-13,y-296+j,26,MINT if unlocked else RED)
 		if not unlocked: sign_at(x,y-112,"Нужен "+symbols[w[2]] if w[2] else "Обход",GOLD,96)
 	for p in TRAPS:
+		if p[2] in [5,7]:
+			if row==p[0] and absf(p[1]-view.x-s.x/2)<s.x/2+90:
+				sign_at(p[1],floor_at(row)-120,"ДВА ПРЫЖКА" if p[2]==7 else "ПРЫГАЙ",AMBER,144)
+			continue
 		if view.y-12<=floor_at(p[0]) and floor_at(p[0])<=view.y+s.y+324 and absf(p[1]-view.x-s.x/2)<s.x/2+128: trap_art(p)
 	for n in NODES:
 		if view.y-12<=floor_at(n[1]) and floor_at(n[1])<=view.y+s.y+224 and absf(n[0]-view.x-s.x/2)<s.x/2+130: machine_at(n)
+	volley.draw(self,view.x,floor_at(row)-20)
 	draw_set_transform((bot.position-view).round(),0,Vector2(face,1))
 	avatar()
 	draw_set_transform(Vector2.ZERO)

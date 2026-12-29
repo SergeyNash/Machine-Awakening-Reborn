@@ -18,16 +18,19 @@ func run():
 	for level in ["train","prism","core"]:
 		var r = load("res://"+level+".tscn").instantiate()
 		r.store_path = "user://console-test.cfg"
-		r.check_tablet = true
 		root.add_child(r)
-		if root.content_scale_mode!=Window.CONTENT_SCALE_MODE_VIEWPORT or not root.get_visible_rect().size.is_equal_approx(size):
+		if root.content_scale_mode!=mode or not root.get_visible_rect().size.is_equal_approx(size):
 			quit(105)
 			return
 		r.set_physics_process(false)
 		r.music.freeze_audio()
 		r.task = 1
+		r.beat = 7.99
+		if r.cue_ready():
+			quit(107)
+			return
 		# Last visible cue is green. Audio advanced before the next physics update.
-		r.beat = 0.53
+		r.beat = 0.94
 		r.queue_redraw()
 		await process_frame
 		await process_frame
@@ -35,15 +38,15 @@ func run():
 			quit(101)
 			return
 		r.shown_at = Time.get_ticks_msec()-65
-		r.music.cursor = 0
-		r.music.phase = 0.72
+		r.music.cursor = 1
+		r.music.phase = 0.1
 		tap(r)
 		if r.hits!=1 or r.missed:
 			quit(102)
 			return
 		# A stale green cue and an old physics beat must not give a free hit.
 		r.hits = 0
-		r.beat = 0.53
+		r.beat = 0.94
 		r.shown_index = 0
 		r.shown_at = Time.get_ticks_msec()-150
 		tap(r)
@@ -52,6 +55,7 @@ func run():
 			return
 		# A correct touch is accepted even if the previous frame said wait.
 		r.beat = 7.1
+		r.music.cursor = 0
 		r.music.phase = 0.04
 		tap(r)
 		if r.hits!=1 or r.missed:

@@ -98,9 +98,10 @@ func run():
 					r.held.clear()
 		if r.freight.index>0 and r.freight.beat<2.3: r.jump=0.13
 		var beat = fposmod(r.music.cursor+r.music.phase,8)
-		for window in [[9480,0.3,1.3],[9840,1.65,2.4],[10520,2.6,3.4],[10815,3.7,4.4],[11360,2.5,3.3],[11610,4.5,5.3]]:
+		for window in [[9480,0.3,1.3],[9840,1.65,2.4],[10520,2.6,3.4],[11360,2.5,3.3],[11610,4.5,5.3]]:
 			if x>=window[0] and x<window[0]+25 and (beat<window[1] or beat>window[2]):
 				r.held.clear()
+		if r.works.round_x>x and r.works.round_x-x<r.get_viewport_rect().size.x*0.17: r.jump=0.13
 		if last!=r.cleared:
 			last = r.cleared
 			if last==9:
@@ -173,7 +174,7 @@ func run():
 	var jumped := false
 	for frame in 110:
 		trial.music.sample_clock(frame/60.0,0)
-		if frame==27:
+		if frame==40:
 			trial.jump = 0.13
 		await physics_frame
 		if abs(trial.works.round_x-trial.bot.position.x)<10 and trial.bot.position.y<210:

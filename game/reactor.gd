@@ -52,16 +52,7 @@ func layout():
 		LEDGES.append(Rect2(x,floor_at(n),BOUNDS[n][1]-x,24))
 	for rect in LEDGES: terrain.index_rect(rect)
 
-# Keep logical coordinates and safe-area margins unchanged on high-density screens.
-var native_window:Window
-var prior_mode:Window.ContentScaleMode
-var check_tablet := false
-
 func _ready():
-	if world_id in [4,6,8] and (check_tablet or (OS.get_name()=="Android" and get_window().size.x>1280)):
-		native_window = get_window()
-		prior_mode = native_window.content_scale_mode
-		native_window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	super._ready()
 	passed = true
 	active = 73
@@ -145,6 +136,9 @@ var shown_at := -1000
 var shown_task := 0
 var shown_index := -1
 
+func cue_ready()->bool:
+	return floori(beat)==pattern()[hits]
+
 func pulse():
 	var target:int = pattern()[hits]
 	var tablet_panel := world_id in [4,6,8]
@@ -152,9 +146,9 @@ func pulse():
 		music.tick()
 		beat = fposmod(music.cursor+music.phase,8)
 	var delta := fposmod(beat-target+4,8)-4
-	var late := tablet_panel and delta>0.56 and delta<=0.80 and shown_task==task and shown_index==hits and Time.get_ticks_msec()-shown_at<=100
+	var late := tablet_panel and delta>=1 and delta<=1.24 and shown_task==task and shown_index==hits and Time.get_ticks_msec()-shown_at<=100
 	shown_index = -1
-	if absf(delta)>0.56 and not late:
+	if not cue_ready() and not late:
 		hits = 0
 		missed = true
 		return
@@ -202,7 +196,9 @@ func interact():
 	ride_to = link()
 	if ride_to>=0:
 		for p in LINKS:
-			if absf(bot.position.x-p[0])<59: bot.position.x = p[0]
+			if p[1]==mini(row,ride_to) and absf(bot.position.x-p[0])<59:
+				bot.position.x = p[0]
+				break
 		travel = 0
 		jump = 0
 		bot.velocity = Vector2.ZERO
@@ -543,7 +539,7 @@ func rhythm(s):
 		plate(Rect2(x,-60,44,41),c,ICE if floori(beat)==i else INK)
 		centered(x,-33,44,str(i+1),18,ICE if j<0 else INK)
 		if floori(beat)==i: box(x,-15,44,4,"ffffff")
-	var ready := absf(fposmod(beat-pattern()[hits]+4,8)-4)<=0.56
+	var ready := cue_ready()
 	if world_id in [4,6,8]:
 		shown_index = hits if ready else -1
 		shown_task = task
@@ -761,7 +757,7 @@ func tracks(p)->Array:
 
 func train_hit()->bool:
 	for p in TRAPS:
-		if p[0]!=row or p[2]<4: continue
+		if p[0]!=row or p[2] not in [4,6]: continue
 		for x in tracks(p):
 			if absf(bot.position.x-x)<24 and (p[2] in [4,6] or bot.position.y>floor_at(row)-45): return true
 	return false
@@ -818,7 +814,3 @@ func alloy(x,y,w,h):
 		for v in [y+3,y+h-6]:
 			box(u,v,3,3,"081329")
 			box(u,v,2,1,"b0d0e9")
-
-func _exit_tree():
-	if is_instance_valid(native_window):
-		native_window.content_scale_mode = prior_mode

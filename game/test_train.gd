@@ -34,6 +34,18 @@ func run():
 			return
 		r.queue_free()
 		await process_frame
+	for lane in [1,2]:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+		await load_room(path)
+		r.home = Vector2i(4070 if lane==1 else 2530,lane)
+		r.restore()
+		r.view = r.focus()
+		for k in 70: await step()
+		if r.deaths!=1:
+			quit(63)
+			return
+		r.queue_free()
+		await process_frame
 	print("Train OK")
 	for k in 15:
 		OS.delay_msec(20)

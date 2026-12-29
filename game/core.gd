@@ -94,7 +94,7 @@ func pulse():
 	beat = fposmod(music.cursor+music.phase,8)
 	var seq := pattern()
 	var delta := fposmod(beat-seq[hits]+4,8)-4
-	if absf(delta)>0.56:
+	if not cue_ready():
 		hits = 0
 		deadline = -1
 		missed = true
@@ -111,12 +111,12 @@ func pulse():
 		return
 	super.pulse()
 	if task==8:
-		deadline = music.cursor+music.phase-delta+seq[hits]-seq[hits-1]+0.56
+		deadline = music.cursor+music.phase-delta+seq[hits]-seq[hits-1]+1.0
 
 func _physics_process(dt):
 	super._physics_process(dt)
 	if stopped or map_open: return
-	if task==8 and hits>0 and music.cursor+music.phase>deadline:
+	if task==8 and hits>0 and music.cursor+music.phase>=deadline:
 		hits = 0
 		missed = true
 		deadline = -1
@@ -207,12 +207,12 @@ func prepare_gears():
 	for i in 32:
 		sky.set_pixel(0,i,Color("100c29").lerp(Color("ac4438"),i/32.0))
 	sunset = ImageTexture.create_from_image(sky)
-	var img := Image.create(172,172,false,Image.FORMAT_RGBA8)
+	var img := Image.create(344,344,false,Image.FORMAT_RGBA8)
 	img.fill(Color.TRANSPARENT)
 	var colors := PackedColorArray([Color("241630"),Color("78404a"),Color("693248"),Color("080f24"),Color("f19756"),Color("697b99"),Color("fffbe6")])
-	for y in 172:
-		for x in 172:
-			var v := Vector2(x-85.5,y-85.5)
+	for y in 344:
+		for x in 344:
+			var v := Vector2(x-171.5,y-171.5)*0.5
 			var r := v.length()
 			if r>85: continue
 			var a := fposmod(v.angle()*16/TAU,1)
@@ -238,7 +238,7 @@ func skyline(s,y0):
 		if x< -86 or x>s.x+86: continue
 		var y:float = y0+118+i*137%145
 		draw_set_transform(Vector2(x,y),elapsed*(0.13 if i%2 else -0.22))
-		draw_texture(cog,Vector2(-86,-86))
+		draw_texture_rect(cog,Rect2(-86,-86,172,172),false)
 	draw_set_transform(Vector2.ZERO)
 	if fx:
 		for i in 32:
@@ -254,7 +254,7 @@ func rhythm(s):
 	draw_set_transform((s-Vector2(600,360))/2)
 	var seq := pattern()
 	var target:int = seq[hits]
-	var ready := elapsed>=release_time and absf(fposmod(beat-target+4,8)-4)<=0.56
+	var ready := elapsed>=release_time and cue_ready()
 	var col:String = [SUN,CYAN_CORE,MINT][verse]
 	var name_line:String = ["Твой ритм из Ремцеха" if personal else "Ритм Ремцеха","Ответ города","Общий пульс"][verse]
 	centered(0,31,600,"ЯДРО     /     "+str(verse+1)+" из 3     •     "+name_line,19,col)

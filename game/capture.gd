@@ -21,11 +21,10 @@ func capture():
 	for level in ["train","prism","core"]:
 		var r = load("res://"+level+".tscn").instantiate()
 		r.store_path = "user://capture-"+level+".cfg"
-		r.check_tablet = true
 		root.add_child(r)
 		r.set_physics_process(false)
 		r.music.freeze_audio()
-		for place in [[1350,0],[2790,1],[2590,2]] if level=="train" else [[1050,1],[2320,0],[2040,2]] if level=="prism" else [[2110,2],[1820,0],[2200,4]]:
+		for place in [[1350,0],[2790,1],[2590,2]] if level=="train" else [[1050,1],[1840,0],[2040,2]] if level=="prism" else [[2110,2],[1820,0],[2200,4]]:
 			r.home = Vector2i(place[0],place[1])
 			r.restore()
 			r.view = r.focus()
@@ -33,7 +32,22 @@ func capture():
 			r.elapsed = 3.2
 			r.beat = 0.2
 			await shot(r,"-"+level+str(place[1]))
+		if level=="core":
+			r.home = Vector2i(3930,0)
+			r.restore()
+			r.ride_to = 1
+			r.travel = 0.5
+			r.bot.position.y += r.HEIGHT/2.0
+			r.view = r.focus()
+			await shot(r,"-lift")
+			r.ride_to = -1
+		if level=="train":
+			r.volley.advance(0,210,1,root.get_visible_rect().size.x,0.42)
+			await shot(r,"-arrow")
 		r.task = 1
+		r.beat = 7.98
+		await shot(r,"-"+level+"-wait")
+		r.beat = 0.93
 		await shot(r,"-"+level+"-console")
 		r.queue_free()
 		await process_frame

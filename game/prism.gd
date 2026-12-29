@@ -5,6 +5,7 @@ const SKY = "73ebff"
 # Floor, mirror, receiving facet (top to bottom).
 const MIRRORS = [[1,1110,2],[0,1890,0],[0,3020,1],[3,1360,0],[4,2220,2],[4,3130,1],[2,2020,2],[2,3520,0],[2,3960,1]]
 var angles := {}
+var blue := {}
 var lit := 0
 
 func _init():
@@ -63,20 +64,55 @@ func extra_action()->String:
 	return "Поворот" if nearby()>=0 else ""
 
 func interaction_hint()->String:
+	if paired(nearby()): return "I — оба луча   •   II — только голубой"
 	if nearby()>=0: return "Поверни луч к золотому ромбу"
 	return super.interaction_hint()
+
+func paired(i:int)->bool:
+	return i>=0 and i not in [0,3]
+
+func draw_special(p:Vector2)->bool:
+	if not paired(nearby()): return false
+	for j in 2:
+		var a := p-Vector2(82*j,0)
+		var c:String = PINK if j==0 else ICE
+		draw_circle(a,35,Color(INK))
+		draw_circle(a,33,Color(c),false,2)
+		centered(a.x-32,a.y+6,64,"I" if j==0 else "II",20,c)
+	return true
+
+func can_adjust()->bool:
+	return not (won or stopped or task or map_open or ride_to>=0 or reboot>0 or cooldown>0) and bot.is_on_floor() and paired(nearby())
+
+func touch(id,pos,down):
+	if down and can_adjust() and pos.distance_to(controls()[2]-Vector2(183,0))<38:
+		held.erase(id)
+		turn_beams(nearby(),false)
+		return
+	super.touch(id,pos,down)
+
+func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F and can_adjust():
+		turn_beams(nearby(),false)
+		return
+	super._input(e)
 
 func terrain_action()->bool:
 	var i := nearby()
 	if i<0: return false
+	turn_beams(i,true)
+	return true
+
+func turn_beams(i:int,both:bool):
 	var m = MIRRORS[i]
-	angles[i] = (angles.get(i,(m[2]+1+i%2)%3)+1)%3
+	var initial:int = (m[2]+2-i%2)%3
+	if both: angles[i] = (angles.get(i,initial)+1)%3
+	if paired(i): blue[i] = (blue.get(i,initial)+1)%3
 	sound.play()
-	if angles[i]==m[2]:
+	if angles.get(i,-1)==m[2] and (not paired(i) or blue[i]==(m[2]+1+i%2)%3):
 		lit |= 1<<i
 		say("Луч пойман • проход открыт")
 		save_here(m[1])
-	return true
 
 func walk(dt):
 	var x := bot.position.x
@@ -136,28 +172,34 @@ func draw_water(s):
 		var y := floor_at(m[0])
 		if absf(x-view.x-s.x/2)>s.x/2+174 or absf(y-view.y-240)>260: continue
 		var on := bool(lit&(1<<i))
-		var slot:int = m[2] if on else angles.get(i,(m[2]+1+i%2)%3)
-		var pivot := Vector2(x-64,y-100)
+		var slot:int = m[2] if on else angles.get(i,(m[2]+2-i%2)%3)
 		var c:String = MINT if on else PINK
-		var end := Vector2(x+77,y-148+slot*48)
-		for a in [Vector2(x-155,y-100),end]:
-			draw_line(pivot,a,Color(c+"44"),11)
-			draw_line(pivot,a,Color(c),4)
-			draw_line(pivot,a,Color.WHITE,1)
-		for k in 3:
-			var a := Vector2(x+77,y-148+k*48)
-			var col:String = (MINT if on else GOLD) if k==m[2] else "656183"
-			draw_circle(a,15,Color(INK))
-			draw_colored_polygon(PackedVector2Array([a+Vector2.UP*13,a+Vector2.RIGHT*10,a+Vector2.DOWN*13,a+Vector2.LEFT*10]),Color(col))
-			draw_circle(a,4,Color.WHITE if slot==k else Color(INK))
-		ring(pivot,22,c,elapsed)
-		var dir := Vector2(18,0).rotated((slot-1)*0.45)
-		draw_line(pivot-dir,pivot+dir,Color.WHITE,5)
+		for j in (2 if paired(i) else 1):
+			var offset := 26*(2*j-1) if paired(i) else 0
+			var target:int = (m[2]+1+i%2)%3 if j else m[2]
+			var idx:int = target if on else blue.get(i,(m[2]+2-i%2)%3) if j else slot
+			var tx := x+77+offset
+			c = MINT if on else "47deff" if j else PINK
+			var pivot := Vector2(x-64,y-100+offset)
+			var end := Vector2(tx,y-148+idx*48)
+			for a in [Vector2(x-155,y-100+offset),end]:
+				draw_line(pivot,a,Color(c+"44"),11)
+				draw_line(pivot,a,Color(c),4)
+				draw_line(pivot,a,Color.WHITE,1)
+			for k in 3:
+				var a := Vector2(tx,y-148+k*48)
+				var col:String = (MINT if on else (ICE if j else GOLD)) if k==target else "656183"
+				draw_circle(a,15,Color(INK))
+				draw_colored_polygon(PackedVector2Array([a+Vector2.UP*13,a+Vector2.RIGHT*10,a+Vector2.DOWN*13,a+Vector2.LEFT*10]),Color(col))
+				draw_circle(a,4,Color.WHITE if idx==k else Color(INK))
+			ring(pivot,22,c,elapsed)
+			var dir := Vector2(18,0).rotated((idx-1)*0.45)
+			draw_line(pivot-dir,pivot+dir,Color.WHITE,5)
 		if not on:
 			box(x-8,y-176,16,176,"be51ff85")
 			box(x-2,y-176,4,176,PINK)
 		lamp(x-24,y-6,48,c)
-		sign_at(x,y-179,"ОТКРЫТО" if on else "ЛУЧ → РОМБ",c,146)
+		if absf(x-bot.position.x)>155: sign_at(x,y-179,"ОТКРЫТО" if on else "ЛУЧ → РОМБ",c,146)
 
 func machine_at(n):
 	super.machine_at(n)

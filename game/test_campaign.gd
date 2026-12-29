@@ -11,6 +11,10 @@ func run():
 	cfg.set_value("tower","cleared",1)
 	cfg.save(path)
 	var check = scene.instantiate()
+	check.progress_path = path
+	root.add_child(check)
+	for world in ["reactor","foundry","train","tides","prism","surge","core"]:
+		check.set(world+"_status",0)
 	check.cleared = 0
 	check.core_status = 8
 	check.reactor_status = 48

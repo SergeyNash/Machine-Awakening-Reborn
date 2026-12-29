@@ -311,3 +311,9 @@ func machine_at(n):
 	draw_colored_polygon(PackedVector2Array([p+Vector2.UP*33,p+Vector2.RIGHT*25,p+Vector2.DOWN*33]),Color("8037ae99"))
 	if flags&n[2]:
 		for i in 5: draw_line(p,p+Vector2(350,0).rotated(-0.4+i*0.16),Color([PINK,"ffc970","baffab",SKY,"a788ff"][i]+"a8"),3)
+
+func back_requested():
+	if board>=0 and not stopped and not map_open:
+		board = -1
+		queue_redraw()
+	else: super.back_requested()

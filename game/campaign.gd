@@ -56,7 +56,16 @@ func finish_film():
 	music.freeze_audio()
 	stopped = false
 
+func back_requested():
+	if screen=="home": get_tree().quit()
+	elif screen in ["prologue","credits"]: finish_film()
+	elif screen=="": super.back_requested()
+	elif suspended: select_action("resume")
+	else: select_action("home")
+
 func _notification(what):
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+		return
 	if screen in ["prologue","credits"]:
 		if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
 			film_paused = true
@@ -101,10 +110,7 @@ func story_art(x,y):
 		centered(x+37,y+165+j*26,526,lines[j+1],15,ICE if j==0 else "ffffff")
 	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","Нажми «Вода», когда кнопка станет зелёной и появится «ЖМИ».","Сцепки и стрелы перепрыгивай. Под балкой беги на зелёный.","Жди у края. На «БЕГИ» беги без остановки. Память по желанию.","Касайся зеркал. Проведи луч к ромбу и научись смешивать свет.","На магните нажми «Полюс» на зелёный. Память по желанию.","Слушай первый круг, затем жми на метках. Память по желанию."][chapter],13,c)
 	action("begin",x+304,y+273,227,"В путь  ›",true)
-	if chapter==2 and not FileAccess.file_exists(SAVES[2]):
-		action("recover_lift",x+69,y+273,215,"Вернуть Ф и М")
-	else:
-		action("home",x+69,y+273,215,"В меню")
+	action("home",x+69,y+273,215,"В меню")
 
 var practice := false
 var screen := "home"
@@ -318,19 +324,6 @@ func select_action(key):
 			show_page("credits")
 		"end_film":
 			finish_film()
-		"recover_lift":
-			if chapter==2 and not FileAccess.file_exists(SAVES[2]):
-				show_page("recover")
-		"restore_lift":
-			if chapter==2 and not FileAccess.file_exists(SAVES[2]):
-				var state := ConfigFile.new()
-				state.set_value("r","home",Vector2i(3400,3))
-				state.set_value("r","flags",3)
-				if state.save(SAVES[2])==OK:
-					enter_chapter()
-				else:
-					notice = "Не удалось записать точку возврата"
-					queue_redraw()
 		"begin":
 			enter_chapter()
 		"continue_world":
@@ -530,12 +523,6 @@ func _draw():
 			action("home",x+217,y+297,166,"В меню")
 			action("prologue",x+29,y+297,174,"Пролог",true)
 			action("credits",x+397,y+297,174,"Титры")
-		"recover":
-			centered(x,y+100,600,"Возврат к лифту",24,MINT)
-			centered(x,y+142,600,"Робот начнёт на ярусе «Шлаки» с формой и металлом.",16,ICE)
-			centered(x,y+174,600,"Время, попытки и фрагменты памяти начнутся с нуля.",14,ICE)
-			action("story2",x+70,y+211,220,"Отмена")
-			action("restore_lift",x+310,y+211,220,"К лифту",true)
 		"confirm":
 			centered(x,y+116,600,"Начать заново?",24,ICE)
 			centered(x,y+155,600,"Сбросится только маршрут Ремцеха.",15,"ffffff")
@@ -569,5 +556,7 @@ func _draw():
 				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]]+("  ✓" if done[i] else ""),15,color)
 				if not suspended or i==0:
 					actions["floor" if i==0 else "reactor_tile" if i==1 else WORLD_KEYS[i]] = Rect2(left,top,w,33)
+	if screen=="home" and notice=="":
+		centered(x,y+341,600,"1.0 RC1",12,"79afbb")
 	if notice!="":
 		centered(x,y+341,600,notice,12,GOLD)

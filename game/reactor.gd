@@ -235,6 +235,24 @@ func restart_world():
 		return
 	get_tree().reload_current_scene()
 
+func back_requested():
+	if won:
+		if reboot>3: menu()
+	elif stopped: super.back_requested()
+	elif map_open: toggle_map()
+	elif task:
+		task = 0
+		sound.pitch_scale = 1
+	elif reboot<=0: super.back_requested()
+
+func persist_settings():
+	var cfg := ConfigFile.new()
+	cfg.load("user://display.cfg")
+	cfg.set_value("display","mix",music.mix_level)
+	cfg.set_value("display","offset",music.offset_ms)
+	cfg.set_value("display","effects",fx)
+	if cfg.save("user://display.cfg")!=OK: push_warning("Settings write failed")
+
 func touch(id,pos,down):
 	held.erase(id)
 	if not down: return
@@ -243,7 +261,9 @@ func touch(id,pos,down):
 		if reboot>3: menu()
 		return
 	if stopped:
+		var before := [fx,music.mix_level,music.offset_ms]
 		super.touch(id,pos,down)
+		if before!=[fx,music.mix_level,music.offset_ms]: persist_settings()
 		if not stopped and map_open: music.freeze_audio()
 		return
 	if map_open:
@@ -286,7 +306,9 @@ func _input(e):
 			interact()
 			return
 		if ride_to>=0: return
+	var previous_fx := fx
 	super._input(e)
+	if fx!=previous_fx: persist_settings()
 
 func _process(_dt):
 	sample_frame(Time.get_ticks_usec(),not stopped and not map_open and not won)

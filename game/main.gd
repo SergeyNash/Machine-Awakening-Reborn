@@ -376,7 +376,18 @@ func pause_game():
 	held.clear()
 	jump = 0
 
+func back_requested():
+	if won: return
+	if stopped:
+		touch(-1,pause_action(1 if mixer else 2).get_center(),true)
+	else:
+		pause_game()
+	queue_redraw()
+
 func _notification(what):
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_node_ready():
+		back_requested()
+		return
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or what == NOTIFICATION_APPLICATION_PAUSED:
 		pause_game()
 
@@ -1423,7 +1434,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.22.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"1.0-RC1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1677,7 +1688,7 @@ func mix_key(i:int)->Rect2:
 	return Rect2(s.x/2-260+(i%2)*454,s.y/2-47+64*(i/2),66,47)
 
 func mixer_hud(x,y):
-	centered(x,y+18,540,"З В У К    /    Р Е М Ц Е Х",16,MINT)
+	centered(x,y+18,540,"З В У К    /    Р И Т М",16,MINT)
 	for i in 5:
 		var col := MINT if i<music.stage else "688595"
 		plate(Rect2(x+108*i,y+37,104,39),"061d2f",col,5)

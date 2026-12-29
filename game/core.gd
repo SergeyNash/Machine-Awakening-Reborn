@@ -114,6 +114,7 @@ func pulse():
 		deadline = music.cursor+music.phase-delta+seq[hits]-seq[hits-1]+1.0
 
 func _notification(what):
+	if what==NOTIFICATION_WM_GO_BACK_REQUEST: return
 	if reboot>0 and what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
 		stopped = false
 		music.resume_music()
@@ -445,3 +446,7 @@ func dawn(s,t:float):
 		centered(0,s.y-43,s.x,"Восемь миров   •   Память Ядра  %d/2" % count_bits(flags&48),14,ICE)
 		if won: centered(0,s.y-17,s.x,"Коснись экрана, чтобы перейти к титрам",13,SUN)
 	if t<0.75: box(0,0,s.x,s.y,Color(1,0.93,0.73,1-t/0.75))
+
+func back_requested():
+	if won: advance_ending()
+	elif reboot<=0: super.back_requested()

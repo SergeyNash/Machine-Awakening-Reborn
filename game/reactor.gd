@@ -235,6 +235,11 @@ func restart_world():
 		return
 	get_tree().reload_current_scene()
 
+func _notification(what):
+	if reboot>0 and stopped and what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
+		stopped = false
+		music.resume_music()
+
 func back_requested():
 	if won:
 		if reboot>3: menu()

@@ -16,6 +16,22 @@ func run():
 		quit(102)
 		return
 	back(current_scene)
+	current_scene.select_action("play")
+	current_scene.select_action("begin")
+	var workshop = current_scene
+	workshop.panel = true
+	back(workshop)
+	if workshop.panel or workshop.stopped:
+		quit(110)
+		return
+	workshop.tower.editing = true
+	back(workshop)
+	if workshop.tower.editing or workshop.stopped:
+		quit(111)
+		return
+	back(workshop)
+	workshop.touch(7,workshop.pause_action(5).get_center(),true)
+	await scene_changed
 	for i in range(1,8):
 		var m = current_scene
 		if m.screen!="home" or m.completed_worlds().count(true)!=i-1:
@@ -52,6 +68,12 @@ func run():
 			return
 		r.flags = 63
 		r.save_here(r.home.x)
+		r.reboot = 1.0
+		r.notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
+		r.notification(MainLoop.NOTIFICATION_APPLICATION_RESUMED)
+		if r.stopped:
+			quit(112)
+			return
 		r.menu()
 		await scene_changed
 	if current_scene.music.mix_level!=10 or current_scene.completed_worlds().count(true)!=7:

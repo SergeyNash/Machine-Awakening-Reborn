@@ -59,7 +59,10 @@ func finish_film():
 func back_requested():
 	if screen=="home": get_tree().quit()
 	elif screen in ["prologue","credits"]: finish_film()
-	elif screen=="": super.back_requested()
+	elif screen=="":
+		if not stopped and panel: edit(11)
+		elif not stopped and tower.editing: tower.choose(self,-1)
+		else: super.back_requested()
 	elif suspended: select_action("resume")
 	else: select_action("home")
 

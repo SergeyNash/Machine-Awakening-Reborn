@@ -113,14 +113,6 @@ func pulse():
 	if task==8:
 		deadline = music.cursor+music.phase-delta+seq[hits]-seq[hits-1]+1.0
 
-func _notification(what):
-	if what==NOTIFICATION_WM_GO_BACK_REQUEST: return
-	if reboot>0 and what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
-		stopped = false
-		music.resume_music()
-	else:
-		super._notification(what)
-
 func _physics_process(dt):
 	super._physics_process(dt)
 	if stopped or map_open: return

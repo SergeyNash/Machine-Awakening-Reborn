@@ -50,7 +50,7 @@ func story_art(x,y):
 	centered(x,y+132,600,lines[0],26,"f5ffff")
 	for j in 3:
 		centered(x+37,y+165+j*26,526,lines[j+1],15,ICE if j==0 else "ffffff")
-	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","Нажми «Вода», когда кнопка станет зелёной и появится «ЖМИ».","Перепрыгивай сцепки. Под балкой беги на зелёный. Память по желанию.","Жди у края. На «БЕГИ» беги без остановки. Память по желанию.","Направь лучи в ромбы. I вращает оба, II — только голубой.","На магните нажми «Полюс» на зелёный. Память по желанию.","Слушай первый круг, затем жми на метках. Память по желанию."][chapter],13,c)
+	centered(x+39,y+249,522,["На пульте выбери доли. В паузах проходи под прессом.","Фрагменты памяти расскажут о городе. Их можно пропустить.","Нажми «Вода», когда кнопка станет зелёной и появится «ЖМИ».","Перепрыгивай сцепки. Под балкой беги на зелёный. Память по желанию.","Жди у края. На «БЕГИ» беги без остановки. Память по желанию.","Касайся зеркал. Проведи луч к ромбу и научись смешивать свет.","На магните нажми «Полюс» на зелёный. Память по желанию.","Слушай первый круг, затем жми на метках. Память по желанию."][chapter],13,c)
 	action("begin",x+304,y+273,227,"В путь  ›",true)
 	if chapter==2 and not FileAccess.file_exists(SAVES[2]):
 		action("recover_lift",x+69,y+273,215,"Вернуть Ф и М")
@@ -345,6 +345,23 @@ func select_action(key):
 		"tower","home":
 			show_page(key)
 
+
+func pause_map():
+	suspended = true
+	show_page("tower")
+
+func restart_world():
+	if practice:
+		select_action("try")
+		return
+	if FileAccess.file_exists(progress_path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(progress_path))!=OK:
+		confirming_restart = false
+		return
+	confirming_restart = false
+	stopped = false
+	chapter = 0
+	select_action("reset")
+	select_action("begin")
 
 func touch(id,pos,down):
 	if switching:

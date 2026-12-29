@@ -4,8 +4,6 @@ const PINK = "ff91ec"
 const SKY = "73ebff"
 # Floor, mirror, receiving facet (top to bottom).
 const MIRRORS = [[1,1110,2],[0,1890,0],[0,3020,1],[3,1360,0],[4,2220,2],[4,3130,1],[2,2020,2],[2,3520,0],[2,3960,1]]
-var angles := {}
-var blue := {}
 var lit := 0
 
 func _init():
@@ -61,58 +59,178 @@ func nearby()->int:
 	return -1
 
 func extra_action()->String:
-	return "Поворот" if nearby()>=0 else ""
+	return "Оптика" if nearby()>=0 else ""
 
 func interaction_hint()->String:
-	if paired(nearby()): return "I — оба луча   •   II — только голубой"
-	if nearby()>=0: return "Поверни луч к золотому ромбу"
-	return super.interaction_hint()
+	return "Открой оптику у заслона" if nearby()>=0 else ""
 
-func paired(i:int)->bool:
-	return i>=0 and i not in [0,3]
-
-func draw_special(p:Vector2)->bool:
-	if not paired(nearby()): return false
-	for j in 2:
-		var a := p-Vector2(82*j,0)
-		var c:String = PINK if j==0 else ICE
-		draw_circle(a,35,Color(INK))
-		draw_circle(a,33,Color(c),false,2)
-		centered(a.x-32,a.y+6,64,"I" if j==0 else "II",20,c)
-	return true
-
-func can_adjust()->bool:
-	return not (won or stopped or task or map_open or ride_to>=0 or reboot>0 or cooldown>0) and bot.is_on_floor() and paired(nearby())
-
-func touch(id,pos,down):
-	if down and can_adjust() and pos.distance_to(controls()[2]-Vector2(183,0))<38:
-		held.erase(id)
-		turn_beams(nearby(),false)
-		return
-	super.touch(id,pos,down)
-
-func _input(e):
-	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_F and can_adjust():
-		turn_beams(nearby(),false)
-		return
-	super._input(e)
+var board := -1
+var stage := 1
+var turns := [0,0,0]
+const LIGHT = ["586681","ff575f","54fa94","ffe15d","529aff","fb74ff","51faff","ffffff"]
+const TINT = ["Нет света","Красный","Зелёный","Жёлтый","Синий","Пурпурный","Голубой","Белый"]
 
 func terrain_action()->bool:
 	var i := nearby()
 	if i<0: return false
-	turn_beams(i,true)
+	board = i
+	stage = mini(5,1+String.num_int64(lit,2).count("1"))
+	turns = [0,0,0]
+	held.clear()
+	jump = 0
+	queue_redraw()
 	return true
 
-func turn_beams(i:int,both:bool):
-	var m = MIRRORS[i]
-	var initial:int = (m[2]+2-i%2)%3
-	if both: angles[i] = (angles.get(i,initial)+1)%3
-	if paired(i): blue[i] = (blue.get(i,initial)+1)%3
+func origin()->Vector2:
+	return (get_viewport_rect().size-Vector2(560,330))/2
+
+func target_mask()->int:
+	return [3,5,6][String.num_int64(lit,2).count("1")%3]
+
+func point(j:int)->Vector2:
+	if stage>=4: return Vector2(130,100+72*j)
+	if stage==1: return Vector2(245,165)
+	var flip := 1 if board%2 else -1
+	return Vector2(120+j*122,165+(49 if j==1 else -49)*flip)
+
+func goal_angle(j:int)->int:
+	if stage>=4: return 1-j
+	if j==stage-1: return 0
+	return 1 if point(j+1).y>point(j).y else -1
+
+func angle_at(j:int)->int:
+	return (turns[j]+5+(board+j)%2+goal_angle(j))%3-1
+
+func mix()->int:
+	var mask := 0
+	for j in 3:
+		if (turns[j]==1 if stage==4 else angle_at(j)==goal_angle(j)): mask |= 1<<j
+	return mask
+
+func rotate_glass(j:int):
+	turns[j] = (turns[j]+1)%(2 if stage==4 else 3)
 	sound.play()
-	if angles.get(i,-1)==m[2] and (not paired(i) or blue[i]==(m[2]+1+i%2)%3):
-		lit |= 1<<i
-		say("Луч пойман • проход открыт")
-		save_here(m[1])
+	queue_redraw()
+	if stage<4:
+		for k in stage:
+			if angle_at(k)!=goal_angle(k): return
+	elif mix()!=target_mask(): return
+	var i := board
+	board = -1
+	lit |= 1<<i
+	say("Свет принят • проход открыт")
+	save_here(MIRRORS[i][1])
+
+func touch(id,pos,down):
+	if board<0 or stopped or map_open:
+		super.touch(id,pos,down)
+		return
+	held.erase(id)
+	if not down: return
+	var local:Vector2 = pos-origin()
+	if Rect2(190,275,180,48).has_point(local):
+		board = -1
+		queue_redraw()
+		return
+	for j in mini(stage,3):
+		if local.distance_to(point(j))<34:
+			rotate_glass(j)
+			return
+
+func _input(e):
+	if board<0 or stopped or map_open:
+		super._input(e)
+	elif e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_ESCAPE:
+			board = -1
+			queue_redraw()
+		elif e.keycode>=KEY_1 and e.keycode<KEY_1+mini(stage,3):
+			rotate_glass(e.keycode-KEY_1)
+	elif e is InputEventScreenTouch:
+		touch(e.index,e.position,e.pressed and not e.canceled)
+	elif e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		touch(-1,e.position,e.pressed)
+
+func _physics_process(dt):
+	if board<0 or stopped or map_open:
+		super._physics_process(dt)
+	else:
+		elapsed += dt
+		music.tick()
+		queue_redraw()
+
+func ray(a:Vector2,b:Vector2,c:String):
+	draw_line(a,b,Color(c+"33"),12)
+	draw_line(a,b,Color(c),5)
+	draw_line(a,b,Color.WHITE,1)
+
+func crystal(p:Vector2,c:String):
+	var poly := PackedVector2Array([p+Vector2.UP*25,p+Vector2.RIGHT*19,p+Vector2.DOWN*25,p+Vector2.LEFT*19])
+	draw_colored_polygon(poly,Color(c))
+	draw_line(poly[0],poly[1],Color.WHITE,2)
+	draw_line(poly[0],poly[3],Color.WHITE,2)
+	draw_line(poly[3],poly[1],Color(INK+"66"),2)
+
+func _draw():
+	if board<0 or stopped or map_open:
+		super._draw()
+		return
+	var s := get_viewport_rect().size
+	box(0,0,s.x,s.y,INK)
+	draw_set_transform(origin())
+	plate(Rect2(0,0,560,330),"081931",SKY,14)
+	var hint:String = ["","Коснись зеркала • направь луч в ромб","Передай луч через оба зеркала","Обойди заслон через три зеркала","Касайся источников, чтобы смешать свет","Направь два луча в призму, третий отведи"][stage]
+	centered(0,32,560,"ПРИЗМА   /   "+("ОТРАЖЕНИЕ" if stage<4 else "СМЕШЕНИЕ"),17,SKY)
+	centered(0,58,560,hint,15,ICE)
+	var focus_pt := Vector2(305,172)
+	if stage>=4:
+		var tint := mix()
+		var target := target_mask()
+		ray(focus_pt,Vector2(452,172),LIGHT[tint])
+		crystal(focus_pt,LIGHT[tint])
+		crystal(Vector2(452,172),LIGHT[target])
+		centered(370,119,164,"ЦЕЛЬ",12,ICE)
+		centered(373,143,158,TINT[target],16,LIGHT[target])
+		centered(222,221,166,TINT[tint],14,ICE)
+		var recipe:String = ["","","","Красный + зелёный","","Красный + синий","Зелёный + синий"][target]
+		centered(194,253,340,recipe if stage==4 else "Смешай свет двух цветов",14,GOLD)
+	else:
+		ray(Vector2(31,point(0).y),point(0),PINK)
+		crystal(Vector2(492,point(stage-1).y),GOLD)
+		if stage==3:
+			alloy(222,point(0).y-25,42,50)
+			centered(219,point(0).y+5,48,"×",18,GOLD)
+	var live := true
+	for j in mini(stage,3):
+		var p := point(j)
+		var c:String = LIGHT[1<<j] if stage>=4 else PINK
+		var angle := angle_at(j)
+		var aligned := angle==goal_angle(j)
+		var dest := p+Vector2(77,angle*35)
+		if stage>=4:
+			centered(8,p.y+5,84,TINT[1<<j],13,ICE)
+			if stage==4:
+				if turns[j]: ray(p,focus_pt,c)
+			else:
+				if aligned: dest = focus_pt
+				ray(p,dest,c)
+		elif live:
+			if stage==3 and j==0 and angle==0: dest = p+Vector2(102,0)
+			if aligned: dest = point(j+1) if j+1<stage else Vector2(492,p.y)
+			ray(p,dest,c)
+			live = aligned
+		draw_circle(p,28,Color(INK))
+		draw_circle(p,26+sin(elapsed*4),Color(c),false,2)
+		if stage==4:
+			draw_circle(p,17,Color(c if turns[j] else "334766"))
+			centered(p.x-20,p.y+6,40,"−" if turns[j] else "+",20,INK if turns[j] else ICE)
+		else:
+			var bar := Vector2(19,angle*10)
+			draw_line(p-bar,p+bar,Color(c),7)
+			draw_line(p-bar,p+bar,Color.WHITE,3)
+	plate(Rect2(190,275,180,43),INK,SKY)
+	centered(190,302,180,"Закрыть",15,ICE)
+	draw_set_transform(Vector2.ZERO)
 
 func walk(dt):
 	var x := bot.position.x
@@ -172,34 +290,17 @@ func draw_water(s):
 		var y := floor_at(m[0])
 		if absf(x-view.x-s.x/2)>s.x/2+174 or absf(y-view.y-240)>260: continue
 		var on := bool(lit&(1<<i))
-		var slot:int = m[2] if on else angles.get(i,(m[2]+2-i%2)%3)
 		var c:String = MINT if on else PINK
-		for j in (2 if paired(i) else 1):
-			var offset := 26*(2*j-1) if paired(i) else 0
-			var target:int = (m[2]+1+i%2)%3 if j else m[2]
-			var idx:int = target if on else blue.get(i,(m[2]+2-i%2)%3) if j else slot
-			var tx := x+77+offset
-			c = MINT if on else "47deff" if j else PINK
-			var pivot := Vector2(x-64,y-100+offset)
-			var end := Vector2(tx,y-148+idx*48)
-			for a in [Vector2(x-155,y-100+offset),end]:
-				draw_line(pivot,a,Color(c+"44"),11)
-				draw_line(pivot,a,Color(c),4)
-				draw_line(pivot,a,Color.WHITE,1)
-			for k in 3:
-				var a := Vector2(tx,y-148+k*48)
-				var col:String = (MINT if on else (ICE if j else GOLD)) if k==target else "656183"
-				draw_circle(a,15,Color(INK))
-				draw_colored_polygon(PackedVector2Array([a+Vector2.UP*13,a+Vector2.RIGHT*10,a+Vector2.DOWN*13,a+Vector2.LEFT*10]),Color(col))
-				draw_circle(a,4,Color.WHITE if idx==k else Color(INK))
-			ring(pivot,22,c,elapsed)
-			var dir := Vector2(18,0).rotated((idx-1)*0.45)
-			draw_line(pivot-dir,pivot+dir,Color.WHITE,5)
+		var pivot := Vector2(x,y-98)
+		ray(pivot-Vector2(90,0),pivot,c)
+		ray(pivot,pivot+Vector2(90,0 if on else -40),c)
+		ring(pivot,28,c,elapsed)
+		crystal(pivot,c)
 		if not on:
 			box(x-8,y-176,16,176,"be51ff85")
 			box(x-2,y-176,4,176,PINK)
 		lamp(x-24,y-6,48,c)
-		if absf(x-bot.position.x)>155: sign_at(x,y-179,"ОТКРЫТО" if on else "ЛУЧ → РОМБ",c,146)
+		if absf(x-bot.position.x)>155: sign_at(x,y-179,"ОТКРЫТО" if on else "ОПТИКА",c,146)
 
 func machine_at(n):
 	super.machine_at(n)

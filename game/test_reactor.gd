@@ -32,10 +32,20 @@ func go(x:int):
 					var phase := fposmod(r.beat+field[2],8)
 					if phase<3.35 or phase>5.1: wait = true
 		if r.world_id==6 and r.nearby()>=0 and r.bot.is_on_floor():
-			var mirror:int = r.nearby()
-			if r.paired(mirror) and r.angles.get(mirror,-1)==r.MIRRORS[mirror][2]:
-				r.touch(9,r.controls()[2]-Vector2(183,0),true)
-			else: r.interact()
+			r.interact()
+			if r.board>=0:
+				var level:int = r.stage
+				for k in mini(level,3):
+					for attempt in 3:
+						if r.board<0: break
+						if level<4:
+							if r.angle_at(k)==r.goal_angle(k): break
+						elif (r.mix()&(1<<k))==(r.target_mask()&(1<<k)): break
+						r.touch(9,r.origin()+r.point(k),true)
+				if r.board>=0:
+					quit(119)
+					return
+				print("Optics OK ",level)
 		if r.has_method("can_start"):
 			for crossing in r.CROSSINGS:
 				var gap:float = (crossing[1]-px)*d

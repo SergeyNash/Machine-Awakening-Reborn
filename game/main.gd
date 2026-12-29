@@ -333,6 +333,14 @@ func controls():
 	var s := get_viewport_rect().size
 	return [Vector2(inset+38,s.y-47),Vector2(inset+118,s.y-47),s-Vector2(inset+45,51),Vector2(s.x-inset-23,26)]
 
+var confirming_restart := false
+
+func pause_map():
+	pass
+
+func restart_world():
+	get_tree().reload_current_scene()
+
 func pause_game():
 	queue_redraw()
 	stopped = true
@@ -368,6 +376,19 @@ func touch(id, pos, down):
 				mixer = false
 				stopped = false
 				music.resume_music()
+			return
+		if confirming_restart:
+			if pause_action(5).has_point(pos): restart_world()
+			elif pause_action(3).has_point(pos) or pause_action(2).has_point(pos): confirming_restart = false
+			return
+		if pause_action(3).has_point(pos):
+			pause_map()
+			return
+		if pause_action(4).has_point(pos):
+			confirming_restart = true
+			return
+		if pause_action(5).has_point(pos):
+			get_tree().change_scene_to_file("res://campaign.tscn")
 			return
 		for i in 3:
 			if card(i).has_point(pos):
@@ -1166,7 +1187,7 @@ func avatar():
 
 func card(i:int) -> Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x/2-270+i*184,s.y/2-105,172,184)
+	return Rect2(s.x/2-270+i*184,s.y/2-108,172,145)
 
 func choose(i:int):
 	model = i
@@ -1345,7 +1366,7 @@ func pads(y0):
 
 func pause_action(i:int)->Rect2:
 	var s := get_viewport_rect().size
-	return Rect2(s.x/2-270+i*184,s.y/2+99,172,46)
+	return Rect2(s.x/2-270+(i%3)*184,s.y/2+(99 if i<3 else 45),172,46)
 
 func selection(s:Vector2):
 	box(0,0,s.x,s.y,"010d1be8")
@@ -1354,10 +1375,22 @@ func selection(s:Vector2):
 	if mixer:
 		mixer_hud(x,y)
 		return
+	if confirming_restart:
+		centered(x,y+89,540,"Начать мир заново?",23,GOLD)
+		centered(x,y+133,540,"Сбросится только прогресс текущего мира.",15,ICE)
+		for j in [3,5]:
+			var button := pause_action(j)
+			plate(button,INK,GOLD if j==5 else ICE)
+			centered(button.position.x,button.position.y+28,172,"Отмена" if j==3 else "Начать заново",15,ICE)
+		return
+	for j in [3,4,5]:
+		var button := pause_action(j)
+		plate(button,"092838",MINT if j==5 else "519fae")
+		centered(button.position.x,button.position.y+28,172,["Карта мира","Мир заново","Главное меню"][j-3],14,MINT if j==5 else ICE)
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.19.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.19.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1365,16 +1398,16 @@ func selection(s:Vector2):
 		var selected := model==i
 		plate(r,"07323e" if selected else "061d2f",MINT if selected else "326379",10)
 		for n in 8:
-			box(a.x+12+n*21,a.y+36,1,100,"71e9ee0d")
+			box(a.x+12+n*21,a.y+31,1,78,"71e9ee0d")
 		for n in 6:
-			box(a.x+8,a.y+36+n*20,156,1,"71e9ee0d")
+			box(a.x+8,a.y+31+n*15,156,1,"71e9ee0d")
 		centered(a.x,a.y+23,172,"0"+str(i+1)+"   /   "+NAMES[i].to_upper(),13,MINT if selected else ICE)
-		glow(a.x+88,a.y+91,72,"06cdb933")
-		draw_texture_rect_region(ATLAS,Rect2(a.x+3,a.y+14,160,140),Rect2(0,56*i,64,56))
-		box(a.x+14,a.y+147,144,1,MINT if selected else "295872")
+		glow(a.x+88,a.y+70,54,"06cdb933")
+		draw_texture_rect_region(ATLAS,Rect2(a.x+28,a.y+21,116,101),Rect2(0,56*i,64,56))
+		box(a.x+14,a.y+113,144,1,MINT if selected else "295872")
 		if selected:
-			tick_icon(a+Vector2(39,165),MINT)
-		centered(a.x+(12 if selected else 0),a.y+170,172,"Выбран" if selected else "Выбрать",13,MINT if selected else ICE)
+			tick_icon(a+Vector2(39,128),MINT)
+		centered(a.x+(12 if selected else 0),a.y+133,172,"Выбран" if selected else "Выбрать",13,MINT if selected else ICE)
 	for i in 3:
 		var r := pause_action(i)
 		plate(r,GOLD if i==2 else "092838","ffe7a7" if i==2 else "519fae")

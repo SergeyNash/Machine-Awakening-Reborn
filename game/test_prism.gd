@@ -12,6 +12,18 @@ func run():
 	for order in 2:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 		await load_room(path)
+		r.pause_game()
+		r.touch(7,r.pause_action(4).get_center(),true)
+		if not r.confirming_restart:
+			quit(120)
+			return
+		r.touch(7,r.pause_action(3).get_center(),true)
+		r.touch(7,r.pause_action(3).get_center(),true)
+		if r.stopped or not r.map_open:
+			quit(121)
+			return
+		r.toggle_map()
+		r.music.freeze_audio()
 		var upper := [810,1420,2440]
 		var lower := [1090,1660,810,1660,1090]
 		var route := upper+[750,3650,2640,2770,1660,810,4100,3730,2770] if order==0 else lower+upper+[3650,2640]

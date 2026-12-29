@@ -214,6 +214,16 @@ func toggle_map():
 func menu():
 	get_tree().change_scene_to_file("res://campaign.tscn")
 
+func pause_map():
+	stopped = false
+	if not map_open: toggle_map()
+
+func restart_world():
+	if FileAccess.file_exists(store_path) and DirAccess.remove_absolute(ProjectSettings.globalize_path(store_path))!=OK:
+		confirming_restart = false
+		return
+	get_tree().reload_current_scene()
+
 func touch(id,pos,down):
 	held.erase(id)
 	if not down: return

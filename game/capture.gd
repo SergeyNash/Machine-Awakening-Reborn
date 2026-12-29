@@ -36,6 +36,19 @@ func capture():
 			r.elapsed = 3.2
 			r.beat = 0.2
 			await shot(r,"-"+level+str(place[1]))
+		if level=="prism":
+			r.stopped = true
+			await shot(r,"-pause")
+			r.stopped = false
+			for i in 5:
+				r.board = i
+				r.stage = i+1
+				r.lit = (1<<i)-1
+				r.turns = [0,0,0]
+				if i==3: r.turns[0] = 1
+				if i==4: r.turns[0] = 2
+				await shot(r,"-optics"+str(i+1))
+			r.board = -1
 		if level=="core":
 			r.home = Vector2i(3930,0)
 			r.restore()

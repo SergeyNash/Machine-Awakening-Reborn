@@ -7,7 +7,7 @@ const NIGHT = "030c1d"
 const LENGTH = 13.5
 
 # The same carriage and illuminated panes bookend the trip.
-static func carriage(r,p:Vector2,lit:bool,flash:float):
+static func carriage(r,p:Vector2,lit:bool,flash:float,number:int=6):
 	var x := p.x
 	var y := p.y
 	r.box(x-3,y-3,102,40,NIGHT)
@@ -20,11 +20,11 @@ static func carriage(r,p:Vector2,lit:bool,flash:float):
 		r.box(u,y+6,14,13,"ffd384" if lit else "0e263b")
 		if lit: r.box(u,y+6,14,3,"fff5c3")
 	r.box(x+75,y+5,18,16,NIGHT)
-	r.centered(x+75,y+17,18,"06",10,AMBER)
+	r.centered(x+75,y+17,18,"0"+str(number),10,AMBER if number==6 else "96adc3")
 	for dx in [14,80]:
 		r.draw_circle(p+Vector2(dx,34),6,Color(NIGHT))
 		r.draw_circle(p+Vector2(dx,34),3,Color("48708a"))
-	if lit or flash>0.02:
+	if number==6 and (lit or flash>0.02):
 		r.glow(x+47,y+12,46,Color(AMBER,0.28+0.65*flash))
 		r.box(x+40,y+6,14,13,Color("fff3ac",flash))
 		r.draw_circle(p+Vector2(46,12),3,Color(NIGHT))
@@ -91,7 +91,7 @@ static func city(r,s:Vector2,t:float):
 	var beat := 1.0-smoothstep(0,0.36,fposmod(phase,1.125))
 	if phase>2.65: beat = 0
 	for j in 6:
-		carriage(r,pos+Vector2(j*104,0),t<2.85,beat if j==0 and t>=4.5 else 0.0)
+		carriage(r,pos+Vector2(j*104,0),t<2.85,beat if j==0 and t>=4.5 else 0.0,6-j)
 	if t>=4.5:
 		for j in 3:
 			var age := phase-1.125*j

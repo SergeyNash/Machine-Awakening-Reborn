@@ -18,7 +18,7 @@ func capture():
 	room.set_process(false)
 	await shot(room,"")
 	room.start_film(false)
-	room.story_time = 9.2
+	room.story_time = 8.98
 	await shot(room,"-prologue")
 	room.select_action("credits")
 	room.story_time = 2.6

@@ -37,11 +37,24 @@ func go(x:int):
 				var level:int = r.stage
 				for k in mini(level,3):
 					for attempt in 3:
-						if r.board<0: break
+						if r.solved_time>=0: break
 						if level<4:
 							if r.angle_at(k)==r.goal_angle(k): break
 						elif (r.mix()&(1<<k))==(r.target_mask()&(1<<k)): break
 						r.touch(9,r.origin()+r.point(k),true)
+				var snapshot = r.turns.duplicate()
+				var confirm = r.origin()+r.CONTINUE_RECT.get_center()
+				r.touch(9,confirm,true)
+				r.back_requested()
+				if r.board<0 or r.solved_time<0:
+					quit(118)
+					return
+				for tick in 175: await step()
+				r.touch(9,r.origin()+r.point(0),true)
+				if r.board<0 or r.turns!=snapshot or (level>=4 and r.mix()!=r.target_mask()):
+					quit(117)
+					return
+				r.touch(9,confirm,true)
 				if r.board>=0:
 					quit(119)
 					return

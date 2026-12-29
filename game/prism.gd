@@ -64,6 +64,10 @@ func extra_action()->String:
 func interaction_hint()->String:
 	return "Открой оптику у заслона" if nearby()>=0 else ""
 
+const CONTINUE_RECT := Rect2(190,275,180,43)
+const TRAVEL := 1.15
+var solved_time := -1.0
+var solved_color := 0
 var board := -1
 var stage := 1
 var turns := [0,0,0]
@@ -73,6 +77,7 @@ const TINT = ["Нет света","Красный","Зелёный","Жёлты�
 func terrain_action()->bool:
 	var i := nearby()
 	if i<0: return false
+	solved_time = -1.0
 	board = i
 	stage = mini(5,1+String.num_int64(lit,2).count("1"))
 	turns = [0,0,0]
@@ -85,6 +90,7 @@ func origin()->Vector2:
 	return (get_viewport_rect().size-Vector2(560,330))/2
 
 func target_mask()->int:
+	if solved_time>=0: return solved_color
 	return [3,5,6][String.num_int64(lit,2).count("1")%3]
 
 func point(j:int)->Vector2:
@@ -108,6 +114,7 @@ func mix()->int:
 	return mask
 
 func rotate_glass(j:int):
+	if board<0 or solved_time>=0: return
 	turns[j] = (turns[j]+1)%(2 if stage==4 else 3)
 	sound.play()
 	queue_redraw()
@@ -115,11 +122,17 @@ func rotate_glass(j:int):
 		for k in stage:
 			if angle_at(k)!=goal_angle(k): return
 	elif mix()!=target_mask(): return
-	var i := board
+	solved_color = target_mask()
+	solved_time = 0.0
+	lit |= 1<<board
+	save_here(MIRRORS[board][1])
+
+func confirm_solution():
+	if board<0 or solved_time<TRAVEL: return
 	board = -1
-	lit |= 1<<i
+	solved_time = -1.0
 	say("Свет принят • проход открыт")
-	save_here(MIRRORS[i][1])
+	queue_redraw()
 
 func touch(id,pos,down):
 	if board<0 or stopped or map_open:
@@ -128,7 +141,10 @@ func touch(id,pos,down):
 	held.erase(id)
 	if not down: return
 	var local:Vector2 = pos-origin()
-	if Rect2(190,275,180,48).has_point(local):
+	if solved_time>=0:
+		if CONTINUE_RECT.has_point(local): confirm_solution()
+		return
+	if CONTINUE_RECT.has_point(local):
 		board = -1
 		queue_redraw()
 		return
@@ -141,6 +157,9 @@ func _input(e):
 	if board<0 or stopped or map_open:
 		super._input(e)
 	elif e is InputEventKey and e.pressed and not e.echo:
+		if solved_time>=0:
+			if e.keycode in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]: confirm_solution()
+			return
 		if e.keycode==KEY_ESCAPE:
 			board = -1
 			queue_redraw()
@@ -155,6 +174,7 @@ func _physics_process(dt):
 	if board<0 or stopped or map_open:
 		super._physics_process(dt)
 	else:
+		if solved_time>=0: solved_time += dt
 		elapsed += dt
 		music.tick()
 		queue_redraw()
@@ -171,6 +191,38 @@ func crystal(p:Vector2,c:String):
 	draw_line(poly[0],poly[3],Color.WHITE,2)
 	draw_line(poly[3],poly[1],Color(INK+"66"),2)
 
+func pulse_segment(a:Vector2,b:Vector2,c:String,t:float):
+	if t<0 or t>1: return
+	var head := a.lerp(b,t)
+	draw_line(a.lerp(b,maxf(0,t-0.28)),head,Color(c+"99"),10)
+	draw_circle(head,12,Color(c+"55"))
+	draw_circle(head,6,Color.WHITE)
+
+func draw_solution():
+	var t := fmod(solved_time,TRAVEL+1.5)/TRAVEL
+	var goal := Vector2(452,172)
+	var color:String = LIGHT[solved_color]
+	if stage<4:
+		color = GOLD
+		goal = Vector2(492,point(stage-1).y)
+		var prev := Vector2(31,point(0).y)
+		for j in stage+1:
+			var dest := goal if j==stage else point(j)
+			pulse_segment(prev,dest,PINK,t*(stage+1)-j)
+			prev = dest
+	else:
+		var prism := Vector2(305,172)
+		for j in 3:
+			if solved_color&(1<<j):
+				pulse_segment(point(j),prism,LIGHT[1<<j],t/0.6)
+		pulse_segment(prism,goal,color,(t-0.6)/0.4)
+	if solved_time>=TRAVEL:
+		draw_circle(goal,27,Color(color),false,2)
+		if t>=1 and t<1.5:
+			var glow := Color(color)
+			glow.a = 1-(t-1)*2
+			draw_circle(goal,27+36*(t-1),glow,false,3)
+
 func _draw():
 	if board<0 or stopped or map_open:
 		super._draw()
@@ -180,6 +232,8 @@ func _draw():
 	draw_set_transform(origin())
 	plate(Rect2(0,0,560,330),"081931",SKY,14)
 	var hint:String = ["","Коснись зеркала • направь луч в ромб","Передай луч через оба зеркала","Обойди заслон через три зеркала","Касайся источников, чтобы смешать свет","Направь два луча в призму, третий отведи"][stage]
+	if solved_time>=0:
+		hint = "Луч достиг цели" if stage<4 else "Получен нужный цвет • "+TINT[solved_color]
 	centered(0,32,560,"ПРИЗМА   /   "+("ОТРАЖЕНИЕ" if stage<4 else "СМЕШЕНИЕ"),17,SKY)
 	centered(0,58,560,hint,15,ICE)
 	var focus_pt := Vector2(305,172)
@@ -193,7 +247,7 @@ func _draw():
 		centered(373,143,158,TINT[target],16,LIGHT[target])
 		centered(222,221,166,TINT[tint],14,ICE)
 		var recipe:String = ["","","","Красный + зелёный","","Красный + синий","Зелёный + синий"][target]
-		centered(194,253,340,recipe if stage==4 else "Смешай свет двух цветов",14,GOLD)
+		centered(194,253,340,recipe if stage==4 or solved_time>=0 else "Смешай свет двух цветов",14,GOLD)
 	else:
 		ray(Vector2(31,point(0).y),point(0),PINK)
 		crystal(Vector2(492,point(stage-1).y),GOLD)
@@ -228,8 +282,17 @@ func _draw():
 			var bar := Vector2(19,angle*10)
 			draw_line(p-bar,p+bar,Color(c),7)
 			draw_line(p-bar,p+bar,Color.WHITE,3)
-	plate(Rect2(190,275,180,43),INK,SKY)
-	centered(190,302,180,"Закрыть",15,ICE)
+	if solved_time>=0:
+		draw_solution()
+		if solved_time>=TRAVEL:
+			plate(CONTINUE_RECT,MINT,ICE)
+			centered(190,302,180,"Продолжить",16,INK)
+		else:
+			box(190,295,180,4,"334766")
+			box(190,295,180*solved_time/TRAVEL,4,MINT)
+	else:
+		plate(CONTINUE_RECT,INK,SKY)
+		centered(190,302,180,"Закрыть",15,ICE)
 	draw_set_transform(Vector2.ZERO)
 
 func walk(dt):
@@ -314,6 +377,7 @@ func machine_at(n):
 
 func back_requested():
 	if board>=0 and not stopped and not map_open:
+		if solved_time>=0: return
 		board = -1
 		queue_redraw()
 	else: super.back_requested()

@@ -69,6 +69,13 @@ func run():
 		if not r.won:
 			quit(83)
 			return
+		if order==0:
+			r.touch(7,Vector2.ZERO,true)
+		else:
+			for k in 470: await step()
+		if r.credits_time<0 or r.flags&8==0:
+			quit(140)
+			return
 		r.queue_free()
 		await process_frame
 	print("Core OK")

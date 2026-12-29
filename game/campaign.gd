@@ -10,15 +10,19 @@ var train_status := 0
 var foundry_status := 0
 var chapter := 0
 var story_time := 0.0
+var first_show := false
+var film_path := "user://prologue22.cfg"
+var film_paused := false
+var signal_started := false
 const STORY = [
-	["Последний на смене", "В башне погас свет. На смену вышел только ты.", "На пультах задай ритм прессам и поднимись к шахте.", "Если запитать ворота, откроется путь к Реактору."],
-	["Ответ из глубины", "Ворота ожили. За ними слышен стук из-под города.", "Включи оптику А наверху и насосы Б внизу.", "Соедини их на пульте С и вернись к реактору Р."],
-	["Последний поезд", "Печи снова горят. Но в приводе поезда нет шестерни.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В тоннеле кто-то ждёт."],
-	["Поезд без машиниста", "Поезд тронулся. Впереди затопленный перегон.", "Включи антенну А на крыше и насос Н под полом.", "Переведи стрелку С и доберись до кабины К."],
-	["Окна под водой", "Поезд встал. Под водой кто-то мигает фонарём.", "Зажги маяк М и включи дренаж Д, чтобы осушить площадь.", "Открой шлюз Ш и направь луч Л к уцелевшим окнам."],
-	["Голос в стекле", "Луч маяка попал в башню. В стёклах зазвучал голос.", "Зажги рубин Р и сапфир С, чтобы разобрать слова.", "Сведи лучи в фокусе Ф и отправь ответ через линзу Л."],
-	["Последний гром", "«Мы здесь. Ещё один удар молнии — и укрытие сгорит».", "Включи антенну А и заземление З, чтобы отвести разряд.", "Соедини шину Ш и открой дверь к Ядру (Я)."],
-	["Кто стучит в ответ?", "За дверью семь районов стучат вразнобой. Сердце молчит.", "Верни свет С и воду В. Подай ток Т с правого края башни.", "У Ядра повтори свой ритм, ответ города и оба вместе."]
+	["Последний на смене", "Из вагона снова стучат. До поезда не дойти без света.", "На пультах задай ритм прессам и поднимись к шахте.", "Если запитать ворота, откроется путь к Реактору."],
+	["Ответ из глубины", "Ворота открыты. Верни питание печам Литейной.", "Включи оптику А наверху и насосы Б внизу.", "Соедини их на пульте С и вернись к реактору Р."],
+	["Последний поезд", "Печи горят. В приводе поезда сломана шестерня.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В шестом вагоне ждут."],
+	["Поезд без машиниста", "Поезд тронулся. Уведи его с затопленного пути.", "Включи антенну А на крыше и насос Н под полом.", "Переведи стрелку С и доберись до кабины К."],
+	["Окна под водой", "Поезд у площади. Внизу мигают окна укрытия.", "Зажги маяк М и включи дренаж Д, чтобы осушить площадь.", "Открой шлюз Ш и направь луч Л к уцелевшим окнам."],
+	["Голос в стекле", "Маяк поймал сигнал из укрытия. Слов не разобрать.", "Зажги рубин Р и сапфир С, чтобы разобрать слова.", "Сведи лучи в фокусе Ф и отправь ответ через линзу Л."],
+	["Последний гром", "«Это мы стучали из поезда. Гроза бьёт в укрытие!»", "Включи антенну А и заземление З, чтобы отвести разряд.", "Соедини шину Ш и открой дверь к Ядру (Я)."],
+	["Кто стучит в ответ?", "Гроза позади. Семь районов ждут твоего сигнала.", "Верни свет С и воду В. Подай ток Т с правого края башни.", "У Ядра повтори свой ритм, ответ города и оба вместе."]
 ]
 const ROUTES = ["","res://reactor.tscn","res://foundry.tscn","res://train.tscn","res://tides.tscn","res://prism.tscn","res://surge.tscn","res://core.tscn"]
 const SAVES = ["","user://reactor12.cfg","user://foundry13.cfg","user://train14.cfg","user://tides15.cfg","user://prism16.cfg","user://surge17.cfg","user://core18.cfg"]
@@ -34,9 +38,50 @@ func enter_chapter():
 	else:
 		get_tree().change_scene_to_file(ROUTES[chapter])
 
+func start_film(first:bool):
+	first_show = first
+	story_time = 0
+	signal_started = false
+	film_paused = false
+	show_page("prologue")
+
+func finish_film():
+	if screen=="prologue" and first_show:
+		var seen := ConfigFile.new()
+		seen.set_value("story","seen",true)
+		seen.save(film_path)
+		show_page("home")
+	else:
+		show_page("stories")
+	music.freeze_audio()
+	stopped = false
+
+func _notification(what):
+	if screen in ["prologue","credits"]:
+		if what in [NOTIFICATION_APPLICATION_FOCUS_OUT,NOTIFICATION_APPLICATION_PAUSED]:
+			film_paused = true
+			music.freeze_audio()
+		elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
+			film_paused = false
+			if signal_started: music.resume_music()
+	else:
+		super._notification(what)
+
 func _process(dt):
 	if screen=="": super._process(dt)
 	else: previous_us = 0
+	if screen in ["credits","prologue"]:
+		if film_paused: return
+		story_time += dt
+		if screen=="prologue":
+			if story_time>=4.5 and not signal_started:
+				signal_started = true
+				music.arrange(0,3.0)
+				music.change(73)
+				music.resume_music()
+			if signal_started: music.tick()
+			if story_time>=Cinema.LENGTH: finish_film()
+		queue_redraw()
 	if screen=="intro":
 		story_time += dt
 		queue_redraw()
@@ -46,7 +91,9 @@ func story_art(x,y):
 	var c:String = [MINT,"c59dff","ffac52","73ceff","63ffea","ff94da","caff59","ffbe55"][chapter]
 	plate(Rect2(x+32,y+21,536,315),"041125f4",c,14)
 	centered(x,y+53,600,"СИГНАЛ   0%d   /   %s" % [chapter+1,WORLDS[chapter].to_upper()],13,c)
+	Cinema.emblem(self,Vector2(x+300,y+84),chapter,c,story_time)
 	for j in 35:
+		if abs(j-17)<6: continue
 		var h := 2+absf(sin(story_time*4+j*0.68))*14*(1-absf(j-17)/18)
 		box(x+162+j*8,y+82-h,4,h*2,c)
 	centered(x,y+132,600,lines[0],26,"f5ffff")
@@ -124,6 +171,9 @@ func _ready():
 				scroll = tower.X+300-get_viewport_rect().size.x/2
 				camera_y = tower.height(landing)-261
 		music.resume_music()
+
+	if screen=="home" and get_tree().current_scene==self and not FileAccess.file_exists(film_path):
+		start_film(true)
 
 func save_landing():
 	cleared = marks.size()
@@ -258,6 +308,16 @@ func select_action(key):
 		music.freeze_audio()
 		listening_saved = false
 	match key:
+		"prologue":
+			start_film(false)
+		"credits":
+			first_show = false
+			signal_started = false
+			film_paused = false
+			story_time = 0
+			show_page("credits")
+		"end_film":
+			finish_film()
 		"recover_lift":
 			if chapter==2 and not FileAccess.file_exists(SAVES[2]):
 				show_page("recover")
@@ -395,6 +455,9 @@ func touch(id,pos,down):
 
 func _input(e):
 	if e is InputEventKey and e.pressed and not e.echo:
+		if screen in ["credits","prologue"]:
+			if e.keycode in [KEY_ESCAPE,KEY_ENTER,KEY_SPACE]: finish_film()
+			return
 		if screen!="":
 			if e.keycode==KEY_ESCAPE:
 				select_action("resume" if suspended else ("leave" if practice else "home"))
@@ -423,6 +486,17 @@ func _draw():
 	var s := get_viewport_rect().size
 	var x := roundf(s.x/2)-300
 	var y := roundf(s.y/2)-180
+	if screen in ["credits","prologue"]:
+		actions.clear()
+		draw_set_transform(Vector2.ZERO)
+		if screen=="prologue":
+			Cinema.city(self,s,story_time)
+			draw_string(ThemeDB.fallback_font,Vector2(inset+12,39),"ПРОБУЖДЕНИЕ МАШИНЫ",HORIZONTAL_ALIGNMENT_LEFT,320,18,Color(ICE))
+			action("end_film",s.x-inset-146,12,140,"Пропустить")
+		else:
+			Cinema.credits(self,s,story_time)
+			action("end_film",x+200,y+310,200,"К сигналам")
+		return
 	skyline(s,y)
 	draw_set_transform(Vector2.ZERO)
 	box(0,0,s.x,s.y,"00101ec4")
@@ -453,7 +527,9 @@ func _draw():
 				plate(actions[id],INK,MINT,6)
 				centered(left,top+21,266,"0%d   %s" % [i+1,WORLDS[i]],14,MINT)
 				centered(left,top+42,266,STORY[i][0],13,ICE)
-			action("home",x+180,y+297,240,"В меню")
+			action("home",x+217,y+297,166,"В меню")
+			action("prologue",x+29,y+297,174,"Пролог",true)
+			action("credits",x+397,y+297,174,"Титры")
 		"recover":
 			centered(x,y+100,600,"Возврат к лифту",24,MINT)
 			centered(x,y+142,600,"Робот начнёт на ярусе «Шлаки» с формой и металлом.",16,ICE)

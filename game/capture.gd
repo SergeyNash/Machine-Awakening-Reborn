@@ -15,7 +15,20 @@ func capture():
 	var room = load("res://campaign.tscn").instantiate()
 	root.add_child(room)
 	room.set_physics_process(false)
+	room.set_process(false)
 	await shot(room,"")
+	room.start_film(false)
+	room.story_time = 9.2
+	await shot(room,"-prologue")
+	room.select_action("credits")
+	room.story_time = 2.6
+	await shot(room,"-credits")
+	room.select_action("story")
+	await shot(room,"-archive")
+	for chapter in 8:
+		room.story_open(chapter)
+		room.story_time = 1.2
+		await shot(room,"-intro"+str(chapter))
 	room.cleared = room.marks.size()+1
 	room.reactor_status = 8
 	room.show_page("tower")
@@ -90,8 +103,19 @@ func capture():
 		await shot(r,"-"+level+"-wait")
 		r.beat = 0.93
 		await shot(r,"-"+level+"-console")
+		if level=="core":
+			r.task = 0
+			r.reboot = 15.4
+			r.won = true
+			r.music.cursor = 3
+			r.flags = 63
+			await shot(r,"-ending")
+			root.size = Vector2i(1600,900)
+			await process_frame
+			await shot(r,"-wide-ending")
 		r.queue_free()
 		await process_frame
 	for k in 12:
+		OS.delay_msec(20)
 		await process_frame
 	quit()

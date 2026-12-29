@@ -113,6 +113,13 @@ func pulse():
 	if task==8:
 		deadline = music.cursor+music.phase-delta+seq[hits]-seq[hits-1]+1.0
 
+func _notification(what):
+	if reboot>0 and what in [NOTIFICATION_APPLICATION_RESUMED,NOTIFICATION_APPLICATION_FOCUS_IN]:
+		stopped = false
+		music.resume_music()
+	else:
+		super._notification(what)
+
 func _physics_process(dt):
 	super._physics_process(dt)
 	if stopped or map_open: return
@@ -122,17 +129,30 @@ func _physics_process(dt):
 		deadline = -1
 	if submerged():
 		for stem in music.stems: stem.volume_db -= 6
-	if reboot>0: won = reboot>=10.5
+	if reboot>0:
+		won = reboot>=10.5
+		if reboot>=CREDITS_AT and credits_time<0: credits_time = 0
+		if credits_time>=0: credits_time += dt
+
+const CREDITS_AT = 18.0
+var credits_time := -1.0
+
+func advance_ending():
+	if credits_time<0:
+		credits_time = 0.0
+		queue_redraw()
+	elif credits_time>0.4:
+		menu()
 
 func touch(id,pos,down):
 	if reboot>0:
-		if won and down: menu()
+		if won and down: advance_ending()
 		return
 	super.touch(id,pos,down)
 
 func _input(e):
 	if reboot>0:
-		if won and e is InputEventKey and e.pressed and not e.echo: menu()
+		if won and e is InputEventKey and e.pressed and not e.echo: advance_ending()
 		return
 	super._input(e)
 
@@ -295,6 +315,10 @@ func _draw():
 		return
 	var s := get_viewport_rect().size
 	draw_set_transform(Vector2.ZERO)
+	if credits_time>=0:
+		Cinema.credits(self,s,credits_time)
+		centered(0,s.y/2+151,s.x,"Коснись экрана для возврата в меню",14,SUN)
+		return
 	if reboot<2.1:
 		landscape(s)
 		draw_set_transform(Vector2.ZERO)
@@ -389,11 +413,19 @@ func dawn(s,t:float):
 		box(x,horizon+6+j*23%89,3+j%19,2,Color(LIGHTS[mini(z,j%7)],0.35))
 	box(0,horizon-36,s.x,5,"0b1326")
 	if t>2.55:
-		var front:float = fposmod((t-2.55)*135,s.x+380)-55
-		for i in 4:
+		var front:float = lerpf(-70,center+334,smoothstep(2.55,9.5,t))
+		for i in 5:
 			var x:float = front-i*69
 			alloy(x,horizon-54,66,18)
 			for k in 4: box(x+5+k*15,horizon-50,10,7,"ffe6a4")
+		var u := Vector2(front-381,horizon-76)
+		var pulse := 1.0-smoothstep(0,0.8,music.phase) if motif&(1<<posmod(music.cursor,8)) else 0.0
+		Cinema.carriage(self,u,true,pulse)
+		if t>9.2:
+			for i in 8:
+				var active := bool(motif&(1<<i))
+				box(center-47+i*12,horizon-91,9,5,SUN if active else "3b4860")
+				if i==posmod(music.cursor,8): box(center-47+i*12,horizon-84,9,2,ICE)
 		glow(front+66,horizon-44,32,"ffeb98")
 	alloy(center-85,horizon+28,170,21)
 	draw_set_transform(Vector2(center,horizon+6),0,Vector2(1.45,1.45))
@@ -406,7 +438,10 @@ func dawn(s,t:float):
 		for strip in 38:
 			box(0,strip*3,s.x,3,Color(0.03,0.04,0.13,0.72*(1.0-smoothstep(20,37,strip))))
 		centered(0,42,s.x,"ГОРОД ПРОСНУЛСЯ",27,"fff1c8")
-		centered(0,66,s.x,ending_line,15,"ffffff")
+		var line := ending_line
+		if t>9.2: line = "В шестом вагоне девочка стучит в такт."
+		if t>12.2: line = "«Я знала, что ты услышишь»."
+		centered(0,66,s.x,line,15,"ffffff")
 		centered(0,s.y-43,s.x,"Восемь миров   •   Память Ядра  %d/2" % count_bits(flags&48),14,ICE)
-		if won: centered(0,s.y-17,s.x,"Коснись экрана, чтобы вернуться в меню",13,SUN)
+		if won: centered(0,s.y-17,s.x,"Коснись экрана, чтобы перейти к титрам",13,SUN)
 	if t<0.75: box(0,0,s.x,s.y,Color(1,0.93,0.73,1-t/0.75))

@@ -15,6 +15,36 @@ func run():
 	root.add_child(check)
 	for world in ["reactor","foundry","train","tides","prism","surge","core"]:
 		check.set(world+"_status",0)
+	check.film_path = "user://test-film.cfg"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(check.film_path))
+	check.start_film(true)
+	check._process(4.6)
+	if not check.signal_started or check.screen!="prologue":
+		quit(135)
+		return
+	check.select_action("end_film")
+	if check.screen!="home" or not FileAccess.file_exists(check.film_path) or check.cleared!=3:
+		quit(136)
+		return
+	check.select_action("prologue")
+	check._process(14.0)
+	if check.screen!="stories":
+		quit(137)
+		return
+	check.select_action("credits")
+	check.select_action("end_film")
+	if check.screen!="stories":
+		quit(138)
+		return
+	for i in 8:
+		check.story_open(i)
+		for j in 3:
+			var width := ThemeDB.fallback_font.get_string_size(check.STORY[i][j+1],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+			if width>526:
+				print("Long line ",i,j,width)
+				quit(139)
+				return
+	print("Prologue, replay and eight story cards OK")
 	check.cleared = 0
 	check.core_status = 8
 	check.reactor_status = 48

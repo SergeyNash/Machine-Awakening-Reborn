@@ -4,6 +4,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      verify_update:
+        description: Require persistent test signing and pinned certificate
+        type: boolean
+        default: false
       web:
         description: Build Web on explicit request
         type: boolean
@@ -91,9 +95,15 @@ jobs:
           path: build/web
       - name: Export signed test APK
         env:
+          VERIFY_UPDATE: ${{ inputs.verify_update }}
+          EXPECTED_CERT: ${{ vars.REBORN_DEBUG_CERT_SHA256 }}
           TEST_KEY: ${{ secrets.REBORN_DEBUG_KEYSTORE_BASE64 }}
         run: |
           set -euo pipefail
+          if [[ "$VERIFY_UPDATE" == true && ( -z "$TEST_KEY" || ! "$EXPECTED_CERT" =~ ^[a-fA-F0-9]{64}$ ) ]]; then
+            echo "::error::Update test needs a persistent keystore and a SHA-256 certificate fingerprint."
+            exit 1
+          fi
           mkdir -p ~/.android
           key="$HOME/.android/debug.keystore"
           if [ -n "$TEST_KEY" ]; then
@@ -106,16 +116,20 @@ jobs:
           cfg=$(find ~/.config/godot -name 'editor_settings-4*.tres' | head -1)
           sed -i '/^export\/android\//d' "$cfg"
           printf '\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\nexport/android/debug_keystore = "%s"\nexport/android/debug_keystore_user = "androiddebugkey"\nexport/android/debug_keystore_pass = "android"\n' "$ANDROID_HOME" "$JAVA_HOME" "$key" >> "$cfg"
-          godot --headless --path game --export-debug Android ../build/Reborn-0.18.4.apk
+          godot --headless --path game --export-debug Android ../build/Reborn-0.19.0.apk
           cd build
-          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs Reborn-0.18.4.apk | tee certificate.txt
+          "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)" verify --print-certs Reborn-0.19.0.apk | tee certificate.txt
           grep -q "certificate SHA-256 digest" certificate.txt
-          sha256sum Reborn-0.18.4.apk > SHA256.txt
+          if [[ "$VERIFY_UPDATE" == true ]]; then
+            actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' certificate.txt)
+            [[ "${actual,,}" == "${EXPECTED_CERT,,}" ]] || { echo "::error::Unexpected signing certificate"; exit 1; }
+          fi
+          sha256sum Reborn-0.19.0.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Reborn-Android
           path: |
-            build/Reborn-0.18.4.apk
+            build/Reborn-0.19.0.apk
             build/SHA256.txt
             build/certificate.txt
       - id: hosting

@@ -128,6 +128,14 @@ func save_landing():
 	landing = tower.level
 	save_progress()
 
+const WORLD_KEYS = ["play","reactor","foundry","train","tides","prism","surge","core"]
+
+func completed_worlds()->Array:
+	var done := [percent()==100]
+	for state in [reactor_status,foundry_status,train_status,tides_status,prism_status,surge_status,core_status]:
+		done.append(bool(state&8))
+	return done
+
 func percent():
 	return 100 if cleared>marks.size() else floori(100.0*(cleared+landing+1)/(marks.size()+4))
 
@@ -263,6 +271,9 @@ func select_action(key):
 					queue_redraw()
 		"begin":
 			enter_chapter()
+		"continue_world":
+			var target := completed_worlds().find(false)
+			if target>=0: select_action(WORLD_KEYS[target])
 		"story":
 			show_page("stories")
 		"story0","story1","story2","story3","story4","story5","story6","story7":
@@ -401,14 +412,11 @@ func _draw():
 		"home":
 			centered(x,y+20,600,"П Р О Б У Ж Д Е Н И Е",18,MINT)
 			centered(x,y+53,600,"МАШИНЫ",34,"ecffff")
-			action("play",x+32,y+63,258,"01   Ремцех   ·   %d%%" % percent())
-			action("reactor",x+310,y+63,258,"02   Реактор"+("   ✓" if reactor_status&8 else ""))
-			action("foundry",x+32,y+110,258,"03   Литейная"+("   ✓" if foundry_status&8 else ""))
-			action("train",x+310,y+110,258,"04   РАЗГОН"+("   ✓" if train_status&8 else ""))
-			action("tides",x+32,y+157,258,"05   ПРИЛИВЫ"+("   ✓" if tides_status&8 else ""))
-			action("prism",x+310,y+157,258,"06   ПРИЗМА"+("   ✓" if prism_status&8 else ""))
-			action("surge",x+32,y+204,258,"07   ВСПЛЕСК"+("   ✓" if surge_status&8 else ""))
-			action("core",x+310,y+204,258,"08   ЯДРО"+("   ✓" if core_status&8 else "   ›"),true)
+			var done := completed_worlds()
+			var next := done.find(false)
+			for i in WORLDS.size():
+				var suffix := "   ✓" if done[i] else "   ·   %d%%" % percent() if i==0 else ""
+				action(WORLD_KEYS[i],x+32+(i%2)*278,y+63+floori(i/2.0)*47,258,"0%d   %s" % [i+1,WORLDS[i]]+suffix,i==next)
 			action("tower",x+32,y+251,258,"Карта башни")
 			action("story",x+310,y+251,258,"Сюжет")
 			action("new",x+32,y+298,258,"Заново с Ремцеха")
@@ -442,10 +450,17 @@ func _draw():
 			story_art(x,y)
 		"tower":
 			centered(x,y+78,255,"БАШНЯ",28,ICE)
-			centered(x,y+109,255,"М И Р Ы    0 8   /   0 8",12,GOLD)
+			var done := completed_worlds()
+			var next := done.find(false)
+			centered(x,y+109,255,"Пройдено миров   %d / 8" % done.count(true),14,GOLD)
 			centered(x,y+149,255,"Ремцех   %d%%" % percent(),16,MINT)
-			centered(x,y+173,255,"Реактор запущен" if reactor_status&8 else "Открыт мир 02 • Реактор",12,ICE)
-			action("reactor" if not suspended and percent()==100 else "play",x+23,y+211,210,"Вернуться" if suspended else "В Реактор" if percent()==100 else "В Ремцех",true)
+			centered(x,y+173,255,"Город пробуждён" if next<0 else "Дальше • "+WORLDS[next],13,ICE)
+			if suspended:
+				action("play",x+23,y+211,210,"Вернуться",true)
+			elif next>=0:
+				action("continue_world",x+23,y+211,210,"Продолжить",true)
+			else:
+				action("story",x+23,y+211,210,"Архив сигналов",true)
 			if practice:
 				action("leave",x+23,y+267,210,"Завершить пробу")
 			elif not suspended:
@@ -454,23 +469,10 @@ func _draw():
 				var top := y+284-i*37
 				var left := x+266+i*7
 				var w := 300-i*14
-				plate(Rect2(left,top,w,33),"095660" if i<7 else "473014","46ffe1" if i<7 else GOLD,6)
-				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]],15,MINT if i<7 else GOLD)
-				if i==7 and not suspended:
-					actions["core"] = Rect2(left,top,w,33)
-				if i==6 and not suspended:
-					actions["surge"] = Rect2(left,top,w,33)
-				if i==5 and not suspended:
-					actions["prism"] = Rect2(left,top,w,33)
-				if i==4 and not suspended:
-					actions["tides"] = Rect2(left,top,w,33)
-				if i==3 and not suspended:
-					actions["train"] = Rect2(left,top,w,33)
-				if i==2 and not suspended:
-					actions["foundry"] = Rect2(left,top,w,33)
-				if i==1 and not suspended:
-					actions["reactor_tile"] = Rect2(left,top,w,33)
-				if i==0:
-					actions["floor"] = Rect2(left,top,w,33)
+				var color:String = GOLD if i==next else MINT if done[i] else ICE
+				plate(Rect2(left,top,w,33),"095660" if done[i] else INK,color,6)
+				centered(left,top+22,w,"0%d    %s" % [i+1,WORLDS[i]]+("  ✓" if done[i] else ""),15,color)
+				if not suspended or i==0:
+					actions["floor" if i==0 else "reactor_tile" if i==1 else WORLD_KEYS[i]] = Rect2(left,top,w,33)
 	if notice!="":
 		centered(x,y+341,600,notice,12,GOLD)

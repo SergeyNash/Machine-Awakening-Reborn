@@ -10,6 +10,23 @@ func run():
 	cfg.set_value("tower","version",1)
 	cfg.set_value("tower","cleared",1)
 	cfg.save(path)
+	var check = scene.instantiate()
+	check.cleared = 0
+	check.core_status = 8
+	check.reactor_status = 48
+	if check.completed_worlds().count(true)!=1 or check.completed_worlds().find(false)!=0:
+		quit(110)
+		return
+	check.cleared = check.marks.size()+1
+	if check.completed_worlds().find(false)!=1:
+		quit(111)
+		return
+	for world in ["reactor","foundry","train","tides","prism","surge"]:
+		check.set(world+"_status",15)
+	if check.completed_worlds().count(true)!=8:
+		quit(112)
+		return
+	check.free()
 	var menu = scene.instantiate()
 	menu.progress_path = path
 	menu.options_path = "user://test-mix.cfg"

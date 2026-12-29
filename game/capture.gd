@@ -16,6 +16,10 @@ func capture():
 	root.add_child(room)
 	room.set_physics_process(false)
 	await shot(room,"")
+	room.cleared = room.marks.size()+1
+	room.reactor_status = 8
+	room.show_page("tower")
+	await shot(room,"-tower")
 	room.queue_free()
 	await process_frame
 	for level in ["train","prism","core"]:

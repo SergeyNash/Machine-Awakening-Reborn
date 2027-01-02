@@ -73,6 +73,7 @@ func tick(r,dt:float)->bool:
 		if u.row!=r.row or disabled&(1<<u.index): continue
 		u.flash = maxf(0,u.flash-dt)
 		u.p = Vector2(u.x,floor_y-(26.0 if u.guard else 71.0+7*sin(clock*3+u.index)))
+		if u.get("turret",false): u.p.y = floor_y-63
 		if u.guard:
 			u.repair = maxf(0,u.repair-dt/r.music.STEP)
 			if absf(b.x-u.x)<37:
@@ -157,7 +158,13 @@ func paint(r):
 		else:
 			var left:float = u.fire_at-r.music.cursor-r.music.phase
 			var charging:bool = left>=0 and left<=1
+			if u.get("turret",false):
+				r.alloy(p.x-17,p.y+9,34,54)
+				var aim_at:Vector2 = (r.bot.position-p).normalized()
+				r.draw_line(p,p+aim_at*39,Color("4b6685"),12)
+				r.draw_line(p+aim_at*33,p+aim_at*39,Color("ff782e"),12)
 			for side in [-1,1]:
+				if u.get("turret",false): break
 				var wing := p+Vector2(24*side,6*sin(clock*9))
 				r.draw_line(p,wing,Color("6b82aa"),7)
 				r.draw_circle(wing,7,Color("131631"))

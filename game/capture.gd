@@ -155,6 +155,18 @@ func capture():
 			r.beat = 0.2
 			await shot(r,"-"+level+str(place[1]))
 		if level=="train":
+			for spot in [[3230,0],[1920,1],[3460,2],[3320,1]]:
+				r.home = Vector2i(spot[0],spot[1])
+				r.restore()
+				r.view = r.focus()
+				r.guards.tick(r,0.0)
+				await shot(r,"-coach"+str(spot[0]))
+			r.task = 4
+			await shot(r,"-junction")
+			r.task = 0
+			r.reboot = 1.99
+			await shot(r,"-bypass")
+			r.reboot = 0
 			r.home = Vector2i(2640,2)
 			r.restore()
 			r.view = r.focus()

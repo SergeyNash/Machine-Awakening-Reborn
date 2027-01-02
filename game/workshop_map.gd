@@ -17,7 +17,7 @@ static func mini(r):
 	var k := 0.091 if shaft else 0.043
 	var sy := 0.029 if shaft else 0.053
 	var loc := Vector2(x+9,45)
-	for slab in (r.tower.floors+r.tower.pads if shaft else r.PLAN.DECKS+r.PLAN.EXTRA+r.PLAN.UPPER):
+	for slab in (r.tower.floors+r.tower.pads if shaft else r.PLAN.DECKS+r.PLAN.EXTRA+r.PLAN.UPPER+r.gallery.DECKS):
 		var u:float = maxf(0,(slab.position.x-left)*k)
 		var v:float = minf(103,(slab.end.x-left)*k)
 		if u<v: r.box(loc.x+u,loc.y+(slab.position.y-262)*sy,v-u,2,"81d3e4")
@@ -34,7 +34,7 @@ static func full(r,x:float,y:float):
 	r.plate(Rect2(8,8,584,344),"051429fa","537c97",14)
 	r.centered(0,39,600,"РЕМЦЕХ    •    "+r.zone(),18,MINT)
 	r.centered(0,64,600,"Точки сохранения   %d / %d" % [mini(r.cleared,r.marks.size()),r.marks.size()],13,"abd4e0")
-	for slab in r.PLAN.DECKS+r.PLAN.EXTRA+r.PLAN.UPPER+r.tower.floors+r.tower.pads:
+	for slab in r.PLAN.DECKS+r.PLAN.EXTRA+r.PLAN.UPPER+r.gallery.DECKS+r.tower.floors+r.tower.pads:
 		r.draw_line(pos(slab.position.x,slab.position.y),pos(slab.end.x,slab.position.y),Color("68bdd3"),3)
 	for gate in r.GATES:
 		var p := pos(gate.x,262+r.deck(gate.x))

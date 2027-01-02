@@ -509,6 +509,9 @@ func trap_art(p):
 		box(x-54+j*14,y-161,11,8,RED if (j+p[3])%8<3 else "296475")
 		if floori(beat)==j: box(x-54+j*14,y-150,11,3,"ffffff")
 
+func draw_backdrop_machines(_s):
+	pass
+
 func landscape(s):
 	skyline(s,(s.y-360)/2)
 	draw_set_transform(Vector2.ZERO)
@@ -533,6 +536,7 @@ func landscape(s):
 			if edge<view.x-44 or edge>view.x+s.x+44: continue
 			beam(edge-10,y-302,20,303,"374769")
 			for j in 9: lamp(edge-6,y-18-j*29,12,c)
+	draw_backdrop_machines(s)
 	for rect in LEDGES:
 		var y:int = int(rect.position.y)
 		if y<view.y-42 or y>view.y+s.y: continue

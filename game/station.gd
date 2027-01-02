@@ -154,7 +154,6 @@ func draw_lift(x,y)->bool:
 	return true
 
 func draw_water(s):
-	draw_column(s)
 	if row>=3 or ride_to>=3:
 		var y := floor_at(4)+4
 		box(view.x,y,s.x,152,"0a577da1")
@@ -172,7 +171,7 @@ func draw_water(s):
 			for k in 11: box(1843+20*k,y+18,14,2,RED)
 		if flags&2: sign_at(2950,y-76,"Лазер отключён",MINT,154)
 
-func draw_column(s):
+func draw_backdrop_machines(s):
 	if view.x>2730 or view.x+s.x<2070: return
 	var top := floor_at(0)-296
 	var bottom := floor_at(4)

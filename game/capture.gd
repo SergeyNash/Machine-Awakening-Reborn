@@ -41,6 +41,7 @@ func capture():
 	room.duo = 20
 	room.elapsed = 3.2
 	room.music.freeze_audio()
+	room.cleared = 1
 	room.scroll = 599
 	room.bot.position = Vector2(811,132)
 	room.camera_y = -115

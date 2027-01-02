@@ -121,6 +121,11 @@ func capture():
 	root.add_child(forge)
 	forge.set_physics_process(false)
 	forge.music.freeze_audio()
+	forge.home = Vector2i(530,2)
+	forge.restore()
+	forge.view = forge.focus()
+	forge.beat = 1.0
+	await shot(forge,"-start27")
 	forge.home = Vector2i(2830,2)
 	forge.flags = 3
 	forge.restore()
@@ -155,7 +160,8 @@ func capture():
 			r.beat = 0.2
 			await shot(r,"-"+level+str(place[1]))
 		if level=="train":
-			for spot in [[3230,0],[1920,1],[3460,2],[3320,1]]:
+			r.flags = 2
+			for spot in [[3290,0],[1920,1],[2910,2],[3320,1]]:
 				r.home = Vector2i(spot[0],spot[1])
 				r.restore()
 				r.view = r.focus()

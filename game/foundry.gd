@@ -18,15 +18,15 @@ func _init():
 	LINKS = [[850,1],[1180,2],[1690,0],[3440,0],[2680,1],[1970,2],[2280,3],[3400,3],[3750,1],[1040,3]]
 	NODES = [[600,0,1,"Ф • ФОРМА"],[4070,4,2,"М • МЕТАЛЛ"],[2350,2,4,"П • ПЕЧЬ"],[4240,2,8,"Т • ПОЕЗД"],[4000,0,16,"ПАМЯТЬ I"],[630,4,32,"ПАМЯТЬ II"]]
 	WALLS = [[1460,2,1],[3190,2,4],[2140,1,0],[2980,1,4],[2660,3,2],[1890,4,0]]
-	TRAPS = [[0,940,3,0],[0,1420,2,1],[0,2190,5,4],[0,2660,1,3],[0,3130,2,0],[0,3710,3,1],[1,1150,1,0],[1,1450,3,0],[1,3230,1,3],[2,1720,2,1],[2,2940,5,1],[2,3950,1,5],[3,1470,5,3],[3,3010,2,2],[3,3720,3,5],[4,1370,1,0],[4,2540,5,1],[4,3110,2,0],[4,3770,3,5]]
+	TRAPS = [[0,940,3,0],[0,1420,2,1],[0,2190,5,4],[0,2660,1,3],[0,3130,2,0],[0,3710,3,1],[1,1150,1,0],[1,1450,3,0],[1,3230,1,3],[2,685,5,0],[2,1720,2,1],[2,2940,5,1],[2,3950,1,5],[3,1470,5,3],[3,3010,2,2],[3,3720,3,5],[4,1370,1,0],[4,2540,5,1],[4,3110,2,0],[4,3770,3,5]]
 	PITS = [[0,1190],[0,2430],[0,2880],[2,3500],[3,1730],[4,2810],[4,3580]]
 
 func objective()->String:
 	match flags&7:
-		0: return "Найди форму Ф и металл М"
+		0: return "Для отливки найди форму Ф и металл М"
 		1: return "Спустись на склад металла М"
 		2: return "Поднимись к форме Ф"
-		3: return "Отлей шестерню в печи П"
+		3: return "Печь П • раздели металл в трёх ковшах"
 	return "Установи шестерню на поезд Т"
 
 func pattern()->Array:
@@ -166,6 +166,7 @@ func machine_at(n):
 var pot := preload("res://crucible.gd").new()
 
 func interaction_hint()->String:
+	if node_here()==4 and flags&4: return "Пульт • повторить отливку"
 	if node_here()==4 and flags&7==3: return "Печь • раздели расплав поровну"
 	for p in TRAPS:
 		if p[0]==row and p[2]==5 and absf(p[1]-bot.position.x)<210:
@@ -226,3 +227,22 @@ func _physics_process(dt):
 func _draw():
 	if task==4 and not stopped: pot.draw(self)
 	else: super._draw()
+
+# A save from before the casting puzzle can already include the gear.
+# Replay at the furnace without changing the saved checkpoint.
+func interact():
+	if node_here()==4 and flags&4 and not task and ride_to<0 and cooldown<=0 and bot.is_on_floor():
+		pot = preload("res://crucible.gd").new()
+		task = 4
+		held.clear()
+		bot.velocity = Vector2.ZERO
+		jump = 0
+		return
+	super.interact()
+
+func activate_node():
+	if task==4 and flags&4:
+		task = 0
+		say("Отливка готова • к поезду Т")
+		return
+	super.activate_node()

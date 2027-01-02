@@ -114,6 +114,12 @@ func run():
 		if r.flags!=55 or r.row!=2:
 			quit(33)
 			return
+		var checkpoint = r.home
+		r.touch(7,r.controls()[2]-Vector2(101,0),true)
+		if r.task!=4 or r.pot.fill!=[8,0,0] or r.home!=checkpoint:
+			quit(37)
+			return
+		r.back_requested()
 		await use(4240)
 		if r.flags!=63:
 			quit(34)

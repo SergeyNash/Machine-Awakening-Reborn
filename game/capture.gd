@@ -103,6 +103,17 @@ func capture():
 	for stage in 5:
 		station.circuit.start(stage)
 		await shot(station,"-circuit"+str(stage))
+	station.panel_id = 0
+	station.flags = 15
+	station.home = Vector2i(2400,2)
+	station.restore()
+	station.view = station.focus()
+	station.last_node = 8
+	for b in [2,9,20,30]:
+		station.ignition_beat = b
+		station.reboot = b*0.375
+		station.switch_time = station.elapsed-station.reboot
+		await shot(station,"-ignition"+str(b))
 	station.queue_free()
 	await process_frame
 	for level in ["train","prism","core"]:

@@ -129,6 +129,7 @@ func moving_hit()->bool:
 	return security.hit
 
 func touch(id,pos,down):
+	if reboot>0 and not won: return
 	if down and can_fire() and pos.distance_to(security.button(self))<38:
 		held.erase(id)
 		security.fire(self)
@@ -150,6 +151,7 @@ func touch(id,pos,down):
 			return
 
 func _input(e):
+	if reboot>0 and not won: return
 	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_X and can_fire():
 		security.fire(self)
 		return
@@ -160,7 +162,33 @@ func _input(e):
 		return
 	super._input(e)
 
+const Ignition = preload("res://ignition.gd")
+var ignition_beat := 0.0
+
+func activate_node():
+	super.activate_node()
+	if reboot<=0: return
+	security.reset()
+	held.clear()
+	ignition_beat = 0
+	music.arrange(1,3.0)
+	var frozen := music.stream_paused
+	music.change(active,36)
+	if frozen: music.freeze_audio()
+	else: music.resume_music()
+
 func _physics_process(dt):
+	if reboot>0:
+		if stopped: return
+		elapsed += dt
+		reboot += dt
+		music.tick()
+		# Keep the ending reachable even if the device loses audio output.
+		ignition_beat = maxf(ignition_beat,maxf(music.clock,reboot-0.45)/music.STEP)
+		music.arrange(1+mini(4,floori(ignition_beat/6)),dt*3)
+		won = ignition_beat>=32
+		queue_redraw()
+		return
 	if panel_id and not stopped:
 		music.tick()
 		if circuit.solved>=0: circuit.solved += dt
@@ -170,6 +198,9 @@ func _physics_process(dt):
 	super._physics_process(dt)
 
 func _draw():
+	if reboot>0 and not stopped and not won:
+		Ignition.draw(self,get_viewport_rect().size,ignition_beat)
+		return
 	if panel_id and not stopped: circuit.draw(self)
 	else:
 		super._draw()

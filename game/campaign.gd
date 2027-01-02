@@ -568,6 +568,6 @@ func _draw():
 				if not suspended or i==0:
 					actions["floor" if i==0 else "reactor_tile" if i==1 else WORLD_KEYS[i]] = Rect2(left,top,w,33)
 	if screen=="home" and notice=="":
-		centered(x,y+341,600,"0.26.1",12,"79afbb")
+		centered(x,y+341,600,"0.26.2",12,"79afbb")
 	if notice!="":
 		centered(x,y+341,600,notice,12,GOLD)

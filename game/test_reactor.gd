@@ -131,6 +131,7 @@ func use(x:int):
 		await step()
 		if r.task and floori(r.beat)==r.pattern()[r.hits]:
 			r.touch(8,r.get_viewport_rect().size/2+Vector2(0,35),true)
+			if r.world_id==2 and r.reboot>0: frame = 0
 		if r.ride_to<0 and not r.task and not (r.world_id==5 and r.waiting): break
 	for k in 4: await step()
 	print("Station ",x," row ",r.row," flags ",r.flags)
@@ -163,6 +164,22 @@ func run():
 	if r.flags!=63:
 		quit(14)
 		return
+	var saved := ConfigFile.new()
+	if saved.load(path)!=OK or saved.get_value("r","flags")!=63 or r.won or r.reboot<=0:
+		quit(168)
+		return
+	r.music.freeze_audio()
+	for i in 740:
+		await step()
+		if i==350:
+			r.touch(7,Vector2(320,180),true)
+			if r.won or r.can_fire() or r.map_open:
+				quit(169)
+				return
+	if not r.won or r.music.stage!=5:
+		quit(170)
+		return
+	print("Ignition OK")
 	r.queue_free()
 	await process_frame
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))

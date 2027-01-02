@@ -1303,14 +1303,17 @@ func hud(s,y0):
 	var cx := roundi(s.x/2)
 	for k in 12:
 		draw_rect(Rect2(0,k*4,s.x,4),Color(0.005,0.038,0.082,0.96-k*0.077))
-	plate(Rect2(inset,9,30,24),"042534ef",ICE,4)
-	for i in 3:
-		box(inset+6+i*8,15,3,4,MINT)
-	box(inset+8,23,14,2,MINT)
-	label(inset+39,19,"РЕМЦЕХ",12)
-	draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
-	if not fx:
-		label(inset+90,33,"ЭКО",10)
+	if section and not panel and not tower.editing:
+		preload("res://workshop_map.gd").mini(self)
+	else:
+		plate(Rect2(inset,9,30,24),"042534ef",ICE,4)
+		for i in 3:
+			box(inset+6+i*8,15,3,4,MINT)
+		box(inset+8,23,14,2,MINT)
+		label(inset+39,19,"РЕМЦЕХ",12)
+		draw_string(ThemeDB.fallback_font,Vector2(inset+39,33),zone(),HORIZONTAL_ALIGNMENT_LEFT,-1,10,Color(GOLD))
+		if not fx:
+			label(inset+90,33,"ЭКО",10)
 	var mask:int = draft if panel else (duo if second() or (bot.position.x>=11540 and bot.position.x<11730) else active)
 	for i in 8:
 		var x := cx-99+i*25
@@ -1466,7 +1469,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.25.2   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.26.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)

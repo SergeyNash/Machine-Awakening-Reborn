@@ -90,9 +90,36 @@ func go(x:int):
 	quit(11)
 	await physics_frame
 
+func wire():
+	var layouts := [
+		[0,0,0,0,0,10,10,10,10,10,0,0,0,0,0],
+		[0,6,10,12,0,10,9,0,3,10,0,0,0,0,0],
+		[0,0,6,10,10,10,10,13,0,0,0,0,3,10,10],
+		[10,12,0,6,10,0,3,10,9,0,10,10,10,10,10],
+		[0,6,10,12,-1,10,13,-1,3,10,0,3,10,10,10]]
+	var c = r.circuit
+	var origin = c.origin(r)
+	for i in 15:
+		for j in 3:
+			if c.cells[i]==layouts[c.stage][i] or c.solved>=0: break
+			r.touch(7,origin+c.point(i),true)
+	var confirm = origin+c.BUTTON.get_center()
+	r.touch(7,confirm,true)
+	if not r.panel_id or c.solved<0:
+		print("Circuit failed ",c.stage,c.cells,c.voltage)
+		quit(166)
+		return
+	for k in 75: await step()
+	r.touch(7,confirm,true)
+	if r.panel_id:
+		quit(167)
+		return
+	print("Wired ",c.stage+1)
+
 func use(x:int):
 	await go(x)
 	r.touch(7,r.controls()[2]-Vector2(101,0),true)
+	if r.world_id==2 and r.panel_id: await wire()
 	if r.world_id==8 and x in [3930,3950] and (roundi(r.bot.position.x)!=x or r.magnetic()!=(x==3950)):
 		quit(108)
 		return
@@ -127,10 +154,10 @@ func run():
 	r.queue_free()
 	await process_frame
 	await load_room(path)
-	if r.row!=4 or r.flags!=51:
+	if r.row!=4 or r.flags!=51 or not r.powered or r.bridge.collision_layer!=1 or not r.LINKS.has([2240,0]) or not r.LINKS.has([2590,3]) or r.TRAPS.has([2,2950,0,0]):
 		quit(13)
 		return
-	for x in [2400,2120,2400,240]: await use(x)
+	for x in [2400,2120,240,2400]: await use(x)
 	if r.flags!=63:
 		quit(14)
 		return
@@ -148,7 +175,7 @@ func run():
 		quit(16)
 		return
 	for k in 40: await step()
-	for x in [1080,2400,800,3200,4160,3840,3200,2400,3200,2640,2400,240]: await use(x)
+	for x in [1080,2400,800,3200,4160,3840,3200,2400,3200,2640,240,2400]: await use(x)
 	if r.flags!=15:
 		quit(17)
 		return

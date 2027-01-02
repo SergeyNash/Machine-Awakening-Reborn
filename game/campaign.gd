@@ -16,7 +16,7 @@ var film_paused := false
 var signal_started := false
 const STORY = [
 	["Последний на смене", "В шестом вагоне заперты люди. Поезду нужен ток.", "На пультах задай ритм прессам и поднимись к шахте.", "Запитай ворота шахты, чтобы добраться до Реактора."],
-	["Ответ из глубины", "Ворота открыты. Верни питание печам Литейной.", "Включи оптику А наверху и насосы Б внизу.", "Соедини их на пульте С и вернись к реактору Р."],
+	["Ответ из глубины", "Поезд встал. Верни питание печам Литейной.", "Собери схему лифта. Запитай А наверху и Б внизу.", "Соедини линии на С слева. Запусти Р в центре."],
 	["Последний поезд", "Печи горят. В приводе поезда сломана шестерня.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В шестом вагоне ждут."],
 	["Поезд без машиниста", "Поезд тронулся. Уведи его с затопленного пути.", "Включи антенну А на крыше и насос Н под полом.", "Переведи стрелку С и доберись до кабины К."],
 	["Окна под водой", "Поезд у площади. Внизу мигают окна укрытия.", "Зажги маяк М и включи дренаж Д, чтобы осушить площадь.", "Открой шлюз Ш и направь луч Л к уцелевшим окнам."],
@@ -413,7 +413,7 @@ func select_action(key):
 
 func pause_map():
 	suspended = true
-	show_page("tower")
+	show_page("workshop_map")
 
 func restart_world():
 	if practice:
@@ -446,10 +446,10 @@ func touch(id,pos,down):
 		stopped = true
 		show_page("tower")
 		return
-	if down and not won and not stopped and not panel and not tower.editing and pos.x<inset+120 and pos.y<44:
+	if down and not won and not stopped and not panel and not tower.editing and pos.x<inset+121 and pos.y<54:
 		pause_game()
 		suspended = true
-		show_page("tower")
+		show_page("workshop_map")
 		return
 	var before = [fx,music.diagnostics,music.offset_ms,music.mix_level]
 	super.touch(id,pos,down)
@@ -504,6 +504,8 @@ func _draw():
 	box(0,0,s.x,s.y,"00101ec4")
 	actions.clear()
 	match screen:
+		"workshop_map":
+			preload("res://workshop_map.gd").full(self,x,y)
 		"home":
 			centered(x,y+20,600,"П Р О Б У Ж Д Е Н И Е",18,MINT)
 			centered(x,y+53,600,"МАШИНЫ",34,"ecffff")
@@ -566,6 +568,6 @@ func _draw():
 				if not suspended or i==0:
 					actions["floor" if i==0 else "reactor_tile" if i==1 else WORLD_KEYS[i]] = Rect2(left,top,w,33)
 	if screen=="home" and notice=="":
-		centered(x,y+341,600,"0.25.2",12,"79afbb")
+		centered(x,y+341,600,"0.26.0",12,"79afbb")
 	if notice!="":
 		centered(x,y+341,600,notice,12,GOLD)

@@ -184,7 +184,7 @@ func run():
 			print("Beacon ",last," ",r.bot.position)
 		if not checked and last==4:
 			r.touch(0,Vector2(45,21),true)
-			if not r.suspended or r.screen!="tower":
+			if not r.suspended or r.screen!="workshop_map":
 				quit(12)
 				return
 			r.select_action("resume")

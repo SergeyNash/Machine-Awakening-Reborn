@@ -85,7 +85,11 @@ func save_here(x:int):
 	cfg.set_value("r","flags",flags)
 	cfg.set_value("r","deaths",deaths)
 	cfg.set_value("r","time",play_time)
+	save_extra(cfg)
 	if cfg.save(store_path)!=OK: say("Не удалось сохранить")
+
+func save_extra(_cfg:ConfigFile):
+	pass
 
 func restore():
 	row = home.y
@@ -168,6 +172,9 @@ func apply_hit():
 	sound.pitch_scale = 1+0.18*hits
 	sound.play()
 	if hits<pattern().size(): return
+	activate_node()
+
+func activate_node():
 	last_node = task
 	switch_time = elapsed
 	flags |= task

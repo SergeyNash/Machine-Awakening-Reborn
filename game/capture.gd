@@ -48,6 +48,9 @@ func capture():
 	room.combat.units[0].hp = 0
 	room.terrain.update(room,room.bot.position,root.get_visible_rect().size)
 	await shot(room,"-gallery")
+	room.show_page("workshop_map")
+	await shot(room,"-workshop-map")
+	room.show_page("")
 	room.bot.position = Vector2(988,77)
 	room.scroll = 758
 	room.camera_y = -170
@@ -67,6 +70,24 @@ func capture():
 		room.works.sync(room)
 		await shot(room,"-"+frame[3])
 	room.queue_free()
+	await process_frame
+	var station = load("res://reactor.tscn").instantiate()
+	station.store_path = "user://capture-station.cfg"
+	root.add_child(station)
+	station.set_physics_process(false)
+	station.powered = true
+	station.flags = 7
+	station.update_grid()
+	station.home = Vector2i(2295,2)
+	station.restore()
+	station.view = station.focus()
+	station.elapsed = 3.8
+	await shot(station,"-station")
+	station.panel_id = 4
+	for stage in 5:
+		station.circuit.start(stage)
+		await shot(station,"-circuit"+str(stage))
+	station.queue_free()
 	await process_frame
 	for level in ["train","prism","core"]:
 		var r = load("res://"+level+".tscn").instantiate()

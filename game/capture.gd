@@ -39,6 +39,14 @@ func capture():
 	room.duo = 20
 	room.elapsed = 3.2
 	room.music.freeze_audio()
+	room.scroll = 599
+	room.bot.position = Vector2(811,132)
+	room.camera_y = -115
+	room.gallery.elapsed = 1
+	room.combat.units[0].hp = 0
+	room.terrain.update(room,room.bot.position,root.get_visible_rect().size)
+	await shot(room,"-gallery")
+	room.camera_y = 0
 	for frame in [[3930,2,0.06,"press"],[9470,7,0.46,"rotor"],[11270,0,0.24,"beam"]]:
 		room.bot.position = Vector2(frame[0],247)
 		room.scroll = frame[0]-root.get_visible_rect().size.x*0.29

@@ -220,6 +220,7 @@ func layout():
 func spawn_point()->Vector2:
 	return Vector2(checkpoint,anchor_y.get(int(checkpoint),247))
 
+var gallery := preload("res://gallery.gd").new()
 var combat := preload("res://combat.gd").new()
 
 func can_fire()->bool:
@@ -311,6 +312,7 @@ func _ready():
 		shape(bridge,Vector2(104 if shuttle(gate) else SPAN,16),true)
 		bridges.append(bridge)
 	if section:
+		gallery.setup(self)
 		works.setup(self)
 		tower.setup(self)
 	add_child(bot)
@@ -617,6 +619,7 @@ func _physics_process(dt):
 	if section:
 		works.push(bot,dt)
 	bot.move_and_slide()
+	if section: gallery.tick(self,dt)
 	if section and combat.tick(self,dt):
 		failure(false)
 		deaths += 1
@@ -689,6 +692,7 @@ func _draw():
 	draw_set_transform(Vector2(s.x*0.5-focus,8),0,Vector2(0.75,0.75)) if panel else draw_set_transform(Vector2(-roundf(scroll),y0))
 	view_start = (focus-s.x/2)/0.75 if panel else scroll
 	view_end = view_start+s.x/(0.75 if panel else 1.0)
+	if section and not panel: gallery.welders(self)
 	gantry()
 	for gate in GATES:
 		if onscreen(gate.x-30,gate.x+SPAN+30):
@@ -755,6 +759,7 @@ func _draw():
 		tower.structure(self,s,y0+roundf(camera_y))
 		draw_set_transform(Vector2(-roundf(scroll),y0))
 	if section and not panel:
+		gallery.paint(self)
 		combat.paint(self)
 		works.volley.draw(self,scroll,242)
 	if cooldown<0.24:
@@ -956,15 +961,17 @@ func skyline(s,y0):
 	var w := 824.0
 	var offset := roundf(scroll*0.27)
 	draw_set_transform(Vector2(-offset,y0))
-	for i in range(ceili((s.x+offset)/w)):
+	for i in range(floori(offset/w),ceili((s.x+offset)/w)):
 		draw_texture_rect(hall,Rect2(i*w+(w if i%2 else 0),-26,-w if i%2 else w,412),false)
 	box(0,-26,s.x+offset,420,Color("04112749").lerp(Color("37185466"),clampf(-camera_y/208,0,1)))
 	if fx:
 		for i in 3:
 			shaft(185+i*370,0,64+sin(elapsed*0.36)*9,265,50,Color("3efff908"))
+	if section and tower.level<0 and not panel: gallery.background(self,s,y0)
 	var drift := roundf(scroll*0.59)
 	for j in range(maxi(0,floori((drift-214)/690)),ceili((drift+s.x+132)/690)):
 		var hub := Vector2(82+690*j-drift,151+y0)
+		if section and j%2==1: continue
 		if hub.x>s.x+132 or hub.x< -132:
 			continue
 		draw_set_transform(hub)
@@ -1458,7 +1465,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.23.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.24.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)
@@ -1513,6 +1520,7 @@ func zone() -> String:
 		return "ПРЕСС"
 	if section:
 		var x := bot.position.x
+		if x>=540 and x<1375 and bot.position.y<214: return "КРАНОВЫЙ ПУТЬ"
 		if x>=5750 and x<6296 and bot.position.y<10: return "ОБХОД"
 		if x>=7700: return works.zone(x)
 		if x>=1450 and x<1820: return "ЛИФТ"

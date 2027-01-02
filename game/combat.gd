@@ -6,6 +6,7 @@ var units := []
 var shots := []
 var sparks := []
 var delay := 0.0
+var reserve := 0
 var chain := 0
 var clock := 0.0
 
@@ -32,6 +33,9 @@ func fire(r):
 	chain = chain+1 if beat else 0
 	var power := 3 if chain==3 else (2 if beat else 1)
 	if chain==3: chain = 0
+	if reserve>0:
+		reserve -= 1
+		power = 3
 	var p:Vector2 = r.bot.position+Vector2(10*r.face,-5)
 	var v := Vector2(r.face,0)
 	var reach := 375.0
@@ -155,4 +159,5 @@ func hud(r):
 	r.draw_circle(p,4,Color("ffbd39"))
 	if r.bot.position.x<680 and units[0].hp>0:
 		r.centered(p.x-49,p.y-40,98,"ОГОНЬ",12,"ffdb82")
+	for j in reserve: r.draw_circle(p+Vector2(j*11-11,23),4,Color("eb90ff"))
 	for j in chain: r.draw_circle(p+Vector2(j*10-5,-26),3,Color.WHITE)

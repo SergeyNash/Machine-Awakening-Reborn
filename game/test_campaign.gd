@@ -18,6 +18,16 @@ func run():
 	check.film_path = "user://test-film.cfg"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(check.film_path))
 	check.start_film(true)
+	check._process(7.5)
+	if not check.music.stream_paused:
+		quit(150)
+		return
+	check.notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
+	check._process(5.0)
+	check.notification(MainLoop.NOTIFICATION_APPLICATION_RESUMED)
+	if check.story_time!=7.5 or not check.music.stream_paused:
+		quit(151)
+		return
 	check._process(4.6)
 	if not check.signal_started or check.screen!="prologue":
 		quit(135)
@@ -27,7 +37,11 @@ func run():
 		quit(136)
 		return
 	check.select_action("prologue")
-	check._process(14.0)
+	check._process(44.0)
+	if check.screen!="prologue":
+		quit(149)
+		return
+	check._process(1.1)
 	if check.screen!="stories":
 		quit(137)
 		return

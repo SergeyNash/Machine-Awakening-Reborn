@@ -4,7 +4,7 @@ const AQUA = "54ffed"
 const AMBER = "ffbe61"
 const WHITE = "e9ffff"
 const NIGHT = "030c1d"
-const LENGTH = 13.5
+const LENGTH = 45.0
 
 # The same carriage and illuminated panes bookend the trip.
 static func carriage(r,p:Vector2,lit:bool,flash:float,number:int=6):
@@ -34,7 +34,7 @@ static func carriage(r,p:Vector2,lit:bool,flash:float,number:int=6):
 static func city(r,s:Vector2,t:float):
 	var h := s.y*0.64
 	var x := s.x*0.68
-	var blackout := smoothstep(1.7,3.8,t)
+	var blackout := smoothstep(7,10,t)
 	for k in 38:
 		var shade := Color("03091c").lerp(Color("296380").lerp(Color("322d5b"),blackout),k/37.0)
 		r.box(0,k*h/38,s.x,h/38+1,shade)
@@ -54,7 +54,7 @@ static func city(r,s:Vector2,t:float):
 			r.box(u+10,y-23,2,20,c)
 			for k in 4:
 				if y+k*12>h-12: break
-				var on := t<1.6+fposmod(i*0.36+k*0.13,1.8)
+				var on := t<7.2+fposmod(i*0.36+k*0.13,1.8)
 				r.box(u+5,y+5+k*12,w*0.51,3,("ffca77" if i%3==0 else "58dfec") if on else "293e58")
 	# Relay tower, broken clock and suspension cables.
 	var hub := Vector2(x,h-129)
@@ -69,13 +69,13 @@ static func city(r,s:Vector2,t:float):
 	r.box(x-15,h-194,30,195,NIGHT)
 	r.box(x-2,h-213,4,43,"437096")
 	for j in 7:
-		r.box(x-10,h-92+j*12,20,5,AQUA if t<2.8+j*0.13 else "183759")
+		r.box(x-10,h-92+j*12,20,5,AQUA if t<7.0+j*0.13 else "183759")
 	r.draw_circle(hub,36,Color(NIGHT))
 	for j in 12:
 		var v := Vector2.from_angle(j*TAU/12)
-		r.draw_line(hub+v*25,hub+v*31,Color(AQUA if t<2.8 else "37617e"),3)
+		r.draw_line(hub+v*25,hub+v*31,Color(AQUA if t<7.0 else "37617e"),3)
 	r.draw_arc(hub,35,0,TAU,60,Color("6785ab"),2)
-	r.draw_line(hub,hub+Vector2.from_angle(-1.6+minf(t,2.8)*1.6)*21,Color(AMBER),3)
+	r.draw_line(hub,hub+Vector2.from_angle(-1.6+minf(t,7.0)*1.6)*21,Color(AMBER),3)
 	r.draw_circle(hub,5,Color(AMBER))
 	r.box(0,h,s.x,s.y-h+1,NIGHT)
 	for j in 64:
@@ -85,32 +85,142 @@ static func city(r,s:Vector2,t:float):
 	for j in range(ceili(s.x/70)):
 		r.draw_line(Vector2(j*70,h),Vector2(j*70+40,h+43),Color("0c1a31"),10)
 		r.box(j*70,h,9,65,"0c1a31")
-	var pos := Vector2(s.x*0.58-46-350*(1-smoothstep(0,3.4,t)),h-44)
-	var phase := fposmod(maxf(0,t-4.5),3.0)
-	if r.signal_started and r.music.clock>=0: phase = fposmod(r.music.clock,3.0)
-	var beat := 1.0-smoothstep(0,0.36,fposmod(phase,1.125))
-	if phase>2.65: beat = 0
+	var travel := minf(t,7.0)+clampf(t-7,0,3)*(1-clampf(t-7,0,3)/6.0)
+	var pos := Vector2(s.x*0.52-46-101*(8.5-travel),h-44)
 	for j in 6:
-		carriage(r,pos+Vector2(j*104,0),t<2.85,beat if j==0 and t>=4.5 else 0.0,6-j)
-	if t>=4.5:
-		for j in 3:
-			var age := phase-1.125*j
-			if age>=0 and age<0.92:
-				r.draw_arc(pos+Vector2(47,12),15+age*76,0,TAU,48,Color(AMBER,1-age),2)
-	var robot := Vector2(s.x*0.26,h+9)
-	r.alloy(robot.x-84,robot.y+32,166,19)
-	r.draw_set_transform(robot,0,Vector2(2.1,2.1))
-	r.draw_texture_rect_region(r.ATLAS,Rect2(-40,-37,64,56),Rect2(0,56*r.model,64,56),Color.WHITE if t>7.5 else Color("46718c"))
+		carriage(r,pos+Vector2(j*104,0),t<8.4,0.0,6-j)
+	if t>6.8 and t<8.6:
+		r.discharge(hub,t-6.8,"ffac46")
+	if t>7 and t<10:
+		for j in 18:
+			var a := fposmod(t*3+j*0.12,1)
+			var p := pos+Vector2(12+a*(j*4+10),37-52*a*(1-a))
+			r.draw_line(p,p+Vector2(7,-2),Color(1,0.63,0.2,1-a),2)
+
+static func knock(t:float)->float:
+	var phase := fposmod(t,3.0)
+	return 0.0 if phase>2.65 else 1.0-smoothstep(0,0.36,fposmod(phase,1.125))
+
+static func passengers(r,t:float):
+	var hit := knock(t)
+	var sway := sin(6*t)*exp(-t)*6
+	r.box(-80,0,800,360,"11243c")
+	for i in 9:
+		r.box(-80,44+i*26,800,2,"1f3850")
+	r.box(-80,250,800,22,"a23b24")
+	r.box(-80,250,800,3,"ef8551")
+	for i in 3:
+		var x := 38+i*150
+		r.plate(Rect2(x,71,144,167),NIGHT,"597592",14)
+		r.plate(Rect2(x+7,78,130,153),"74352c" if i==1 else "242944","0b1628",10)
+		r.box(x+15,87,114,4,"e69964" if i==1 else "5e6272")
+		r.glow(x+70,111,99,"ff8d426e" if i==1 else "83b8ff27")
+		var p := Vector2(x+62+sway,147+(20 if i==1 else 0))
+		r.draw_circle(p,22,Color(NIGHT))
+		r.draw_line(p+Vector2(0,19),p+Vector2(0,61 if i==1 else 80),Color(NIGHT),52)
+		r.draw_arc(p,22,3.6,5.9,18,Color("c88458"),2)
+		if i==1:
+			var hand := Vector2(x+105,145-hit*10)
+			r.draw_line(p+Vector2(7,33),hand,Color(NIGHT),12)
+			r.draw_circle(hand,8,Color(NIGHT))
+			r.box(x+36,187,51,6,"e76b30")
+			r.glow(hand.x,hand.y,39,Color(AMBER,hit))
+			r.draw_circle(hand,10+26*(1-hit),Color(AMBER,hit),false,2)
+		r.draw_line(Vector2(x+16,169),Vector2(x+57,89),Color("efefff16"),8)
+		r.box(x+11,228,123,6,NIGHT)
+	r.plate(Rect2(509,99,97,103),NIGHT,"996749")
+	r.centered(509,124,97,"ВАГОН",15,WHITE)
+	r.centered(509,182,97,"06",52,AMBER)
+	for j in 8:
+		r.box(510+j*12,212,9,5,AMBER if j in [0,3,6] and fposmod(t,3)>=j*0.375 else "36516a")
+
+static func conduit(r,t:float):
+	var path := PackedVector2Array([Vector2(66,85),Vector2(172,85),Vector2(172,195),Vector2(311,195),Vector2(311,126),Vector2(458,126),Vector2(458,238),Vector2(569,238)])
+	for i in range(0,640,40):
+		r.box(i,62,1,199,"122639")
+	for i in range(62,270,40): r.box(0,i,640,1,"122639")
+	r.draw_polyline(path,Color("1e3c56"),12)
+	r.draw_polyline(path,Color("081222"),6)
+	for p in path: r.draw_circle(p,8,Color("4a6478"))
+	for j in 3:
+		var k := clampf((t-j*0.55)*1.75,0,7)
+		var n := mini(6,floori(k))
+		var p := path[n].lerp(path[n+1],k-n)
+		for i in n: r.draw_line(path[i],path[i+1],Color("c38146"),3)
+		r.draw_line(path[n],p,Color(AMBER),3)
+		r.glow(p.x,p.y,38,AMBER)
+		r.draw_circle(p,5,Color.WHITE)
+	r.centered(16,119,108,"ВАГОН 06",14,AMBER)
+	r.centered(499,217,129,"РЕМЦЕХ",14,AQUA)
+
+static func workshop(r,t:float,offset:Vector2):
+	var wake := smoothstep(2.6,4.0,t)
+	var reply := knock(t-9) if t>=9 else 0.0
+	r.draw_texture_rect(r.hall,Rect2(-100-t*3,-18,824,412),false)
+	r.box(-100,0,850,360,Color("03091c",0.86-wake*0.32))
+	for i in 7:
+		var x := 40+i*101-t*4
+		r.draw_texture_rect_region(r.ATLAS,Rect2(x-60,114,96,84),Rect2(0,56*(i%3),64,56),Color("273f53"))
+		r.box(x-43,190,92,9,NIGHT)
+	r.alloy(15,251,604,26)
+	var bot := Vector2(231+smoothstep(7,10,t)*67,206)
+	var scale := Vector2(3.0,2.4+0.6*wake)
+	r.draw_set_transform(offset+bot+Vector2(0,9*(1-wake)),0,scale)
+	var frame := 4+int(t*9)%8 if t>7 and t<10 else 0
+	r.draw_texture_rect_region(r.ATLAS,Rect2(-40,-37,64,56),Rect2(frame*64,56*r.model,64,56),Color("142136").lerp(Color.WHITE,wake))
+	r.draw_set_transform(offset)
+	if t>2.6: r.glow(bot.x+18,bot.y-39,45,Color(AQUA,wake*0.61))
+	r.box(440,203,32,48,"1d3454")
+	r.plate(Rect2(363,104,188,112),"031323","40647b",12)
+	var c:String = AQUA if t>=9 else AMBER
+	r.centered(363,131,188,"ОТВЕТ" if t>=9 else "ВАГОН 06",15,c)
+	for j in 8:
+		var on := j in [0,3,6] and fposmod(t,3)>=j*0.375
+		r.box(382+j*19,155,15,20,c if on else "12304b")
+	if t>=9:
+		r.glow(374,186,72,Color(AQUA,reply))
+		r.draw_line(bot+Vector2(24,-6),Vector2(360,190),Color("abc5d4"),9)
+		r.draw_circle(Vector2(358+reply*6,190),8,Color(AQUA))
+
+static func prologue(r,s:Vector2,t:float):
+	r.box(0,0,s.x,s.y,NIGHT)
+	if t<12:
+		city(r,s,t)
+	else:
+		var offset := (s-Vector2(640,360))/2
+		r.draw_set_transform(offset)
+		if t<21: passengers(r,t-12)
+		elif t<27: conduit(r,t-21)
+		elif t<39:
+			# The robot has its own local transform.
+			workshop(r,t-27,offset)
+		else:
+			var pulse := knock(t-39)
+			r.glow(320,148,180,Color(AQUA,0.14+pulse*0.22))
+			r.centered(0,148,640,"ПРОБУЖДЕНИЕ МАШИНЫ",32,WHITE)
+			r.centered(0,184,640,"П О С Л Е Д Н И Й    С И Г Н А Л",16,AQUA)
+			for j in 8:
+				r.box(224+j*24,211,19,5,AMBER if j in [0,3,6] and fposmod(t,3)>=j*0.375 else "284362")
 	r.draw_set_transform(Vector2.ZERO)
-	if t>7.5: r.glow(robot.x+11,robot.y-25,35,"68fffc97")
-	for i in 8:
-		var active := i in [0,3,6] and t>4.5 and phase>=i*0.375
-		r.box(robot.x-42+i*11,robot.y+38,8,4,AMBER if active else "1a344a")
-	var text := ["В ту ночь последний поезд шёл через весь город.","Когда погасла башня, поезд встал над водой.","Кто-то постучал по стеклу шестого вагона.","В пустом цехе один робот услышал стук.","И постучал в ответ."]
-	var index := 0 if t<2.8 else 1 if t<5.4 else 2 if t<8.4 else 3 if t<11.2 else 4
-	r.plate(Rect2(s.x/2-260,s.y-70,520,42),"061327f2","284663",8)
-	r.centered(0,s.y-43,s.x,text[index],17,WHITE)
-	r.centered(0,s.y-9,s.x,"ПРОЛОГ    /    ШЕСТОЙ ВАГОН",10,AQUA)
+	var lines := [
+		[0,"Ночной поезд вёз последнюю смену домой."],
+		[4,"Весь город питало одно Ядро."],
+		[7,"Ядро остановилось. Свет погас."],
+		[12,"Поезд замер на мосту. Двери заклинило."],
+		[16,"Из шестого вагона кто-то постучал по трубе."],
+		[21,"Три удара. Пауза. Снова три удара."],
+		[27,"Далеко внизу, в Ремцехе, их услышал робот."],
+		[31,"«Если кто-нибудь нас слышит… Мы ещё здесь!»"],
+		[36,"Робот постучал в ответ."],
+		[39,"Запусти Ремцех. Верни свет. Доберись до поезда."]]
+	var line := ""
+	for cue in lines:
+		if t>=cue[0]: line = cue[1]
+	r.plate(Rect2(s.x/2-273,s.y-66,546,45),"041124f5","284663",8)
+	r.centered(0,s.y-37,s.x,line,17,WHITE)
+	for cut in [0,12,21,27,39,45]:
+		var alpha := 1-smoothstep(0,0.4,absf(t-cut))
+		if alpha>0: r.box(0,0,s.x,s.y,Color(NIGHT,alpha))
 
 static func credits(r,s:Vector2,t:float):
 	r.box(0,0,s.x,s.y,"030b1d")

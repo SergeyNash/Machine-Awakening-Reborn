@@ -18,8 +18,10 @@ func capture():
 	room.set_process(false)
 	await shot(room,"")
 	room.start_film(false)
-	room.story_time = 8.98
-	await shot(room,"-prologue")
+	for cut in [[4.2,"city"],[8.98,"prologue"],[18.05,"car"],[24.4,"wire"],[33.6,"robot"],[36.15,"reply"],[42.2,"title"]]:
+		room.story_time = cut[0]
+		await shot(room,"-"+cut[1])
+	room.finish_film()
 	room.select_action("credits")
 	room.story_time = 2.6
 	await shot(room,"-credits")

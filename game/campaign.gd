@@ -11,11 +11,11 @@ var foundry_status := 0
 var chapter := 0
 var story_time := 0.0
 var first_show := false
-var film_path := "user://prologue22.cfg"
+var film_path := "user://prologue25.cfg"
 var film_paused := false
 var signal_started := false
 const STORY = [
-	["Последний на смене", "Из вагона снова стучат. До поезда не дойти без света.", "На пультах задай ритм прессам и поднимись к шахте.", "Если запитать ворота, откроется путь к Реактору."],
+	["Последний на смене", "В шестом вагоне заперты люди. Поезду нужен ток.", "На пультах задай ритм прессам и поднимись к шахте.", "Запитай ворота шахты, чтобы добраться до Реактора."],
 	["Ответ из глубины", "Ворота открыты. Верни питание печам Литейной.", "Включи оптику А наверху и насосы Б внизу.", "Соедини их на пульте С и вернись к реактору Р."],
 	["Последний поезд", "Печи горят. В приводе поезда сломана шестерня.", "Найди форму Ф и металл М. Отлей шестерню в печи П.", "Доставь её к поезду Т. В шестом вагоне ждут."],
 	["Поезд без машиниста", "Поезд тронулся. Уведи его с затопленного пути.", "Включи антенну А на крыше и насос Н под полом.", "Переведи стрелку С и доберись до кабины К."],
@@ -43,6 +43,9 @@ func start_film(first:bool):
 	story_time = 0
 	signal_started = false
 	film_paused = false
+	music.change(0)
+	music.arrange(3,3.0)
+	music.resume_music()
 	show_page("prologue")
 
 func finish_film():
@@ -75,7 +78,7 @@ func _notification(what):
 			music.freeze_audio()
 		elif what in [NOTIFICATION_APPLICATION_FOCUS_IN,NOTIFICATION_APPLICATION_RESUMED]:
 			film_paused = false
-			if signal_started: music.resume_music()
+			if screen=="prologue" and (story_time<7 or signal_started): music.resume_music()
 	else:
 		super._notification(what)
 
@@ -86,12 +89,16 @@ func _process(dt):
 		if film_paused: return
 		story_time += dt
 		if screen=="prologue":
-			if story_time>=4.5 and not signal_started:
+			if story_time>=7 and story_time<12 and not music.stream_paused:
+				music.freeze_audio()
+			if story_time>=12.0 and not signal_started:
 				signal_started = true
 				music.arrange(0,3.0)
 				music.change(73)
 				music.resume_music()
-			if signal_started: music.tick()
+			if signal_started:
+				music.tick()
+				if story_time>=36: music.arrange(5,dt)
 			if story_time>=Cinema.LENGTH: finish_film()
 		queue_redraw()
 	if screen=="intro":
@@ -486,8 +493,7 @@ func _draw():
 		actions.clear()
 		draw_set_transform(Vector2.ZERO)
 		if screen=="prologue":
-			Cinema.city(self,s,story_time)
-			draw_string(ThemeDB.fallback_font,Vector2(inset+12,39),"ПРОБУЖДЕНИЕ МАШИНЫ",HORIZONTAL_ALIGNMENT_LEFT,320,18,Color(ICE))
+			Cinema.prologue(self,s,story_time)
 			action("end_film",s.x-inset-146,12,140,"Пропустить")
 		else:
 			Cinema.credits(self,s,story_time)
@@ -560,6 +566,6 @@ func _draw():
 				if not suspended or i==0:
 					actions["floor" if i==0 else "reactor_tile" if i==1 else WORLD_KEYS[i]] = Rect2(left,top,w,33)
 	if screen=="home" and notice=="":
-		centered(x,y+341,600,"0.24.0",12,"79afbb")
+		centered(x,y+341,600,"0.25.0",12,"79afbb")
 	if notice!="":
 		centered(x,y+341,600,notice,12,GOLD)

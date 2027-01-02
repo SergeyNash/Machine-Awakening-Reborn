@@ -19,6 +19,8 @@ func go(x:int):
 			for k in 10: await step()
 			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
 			continue
+		if r.world_id==2 and r.can_fire() and j%14==0:
+			r.touch(8,r.security.button(r),true)
 		var wait := false
 		if r.world_id in [7,8]:
 			for field in r.FIELDS:

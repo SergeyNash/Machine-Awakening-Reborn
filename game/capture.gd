@@ -84,6 +84,21 @@ func capture():
 	station.view = station.focus()
 	station.elapsed = 3.8
 	await shot(station,"-station")
+	station.home = Vector2i(1170,2)
+	station.restore()
+	station.view = station.focus()
+	station.security.tick(station,0.0)
+	await shot(station,"-shield")
+	station.security.units[6].repair = 5.2
+	await shot(station,"-repair")
+	station.home = Vector2i(800,1)
+	station.restore()
+	station.view = station.focus()
+	station.music.cursor = 2
+	station.music.phase = 0.1
+	station.security.tick(station,0.0)
+	station.music.cursor = 3
+	await shot(station,"-drone")
 	station.panel_id = 4
 	for stage in 5:
 		station.circuit.start(stage)

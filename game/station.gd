@@ -1,5 +1,6 @@
 extends "res://reactor.gd"
 
+var security := preload("res://security.gd").new()
 const LIFTS := 64
 var circuit := preload("res://circuits.gd").new()
 var panel_id := 0
@@ -42,11 +43,13 @@ func _ready():
 	super._ready()
 	var cfg := ConfigFile.new()
 	if cfg.load(store_path)==OK and not (int(cfg.get_value("r","flags",0))&8):
+		security.disabled = int(cfg.get_value("r","disabled",0)) & 255
 		powered = bool(cfg.get_value("r","power",true))
 	update_grid()
 
 func save_extra(cfg:ConfigFile):
 	cfg.set_value("r","power",powered)
+	cfg.set_value("r","disabled",security.disabled)
 
 func update_grid():
 	bridge.collision_layer = 1 if flags&3 else 0
@@ -71,6 +74,8 @@ func extra_action()->String:
 
 func interaction_hint()->String:
 	if not powered: return "У лифта нажми «Ток»"
+	var tip := security.hint(self)
+	if tip!="": return tip
 	if node_here()==8 and flags&4: return "Замкни цепь и повтори ритм"
 	return ""
 
@@ -109,7 +114,25 @@ func back_requested():
 		queue_redraw()
 	else: super.back_requested()
 
+func can_fire()->bool:
+	return powered and not panel_id and not task and not stopped and not won and not map_open and ride_to<0 and reboot<=0 and cooldown<=0
+
+func restore():
+	super.restore()
+	security.reset()
+
+func walk(dt):
+	if powered: security.tick(self,dt)
+	super.walk(dt)
+
+func moving_hit()->bool:
+	return security.hit
+
 func touch(id,pos,down):
+	if down and can_fire() and pos.distance_to(security.button(self))<38:
+		held.erase(id)
+		security.fire(self)
+		return
 	if not panel_id or stopped:
 		super.touch(id,pos,down)
 		return
@@ -127,6 +150,9 @@ func touch(id,pos,down):
 			return
 
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_X and can_fire():
+		security.fire(self)
+		return
 	if panel_id and not stopped and e is InputEventKey:
 		if e.pressed and not e.echo:
 			if e.keycode==KEY_ESCAPE: back_requested()
@@ -140,11 +166,17 @@ func _physics_process(dt):
 		if circuit.solved>=0: circuit.solved += dt
 		queue_redraw()
 		return
+	if ride_to>=0: security.reset()
 	super._physics_process(dt)
 
 func _draw():
 	if panel_id and not stopped: circuit.draw(self)
-	else: super._draw()
+	else:
+		super._draw()
+		if can_fire():
+			security.reticle(self)
+			var p := security.button(self)
+			centered(p.x-55,p.y-40,110,"В такт • пробой" if security.chain==2 else "Огонь",12,GOLD)
 
 func draw_lift(x,y)->bool:
 	if powered: return false
@@ -154,6 +186,7 @@ func draw_lift(x,y)->bool:
 	return true
 
 func draw_water(s):
+	if powered and ride_to<0: security.paint(self)
 	if row>=3 or ride_to>=3:
 		var y := floor_at(4)+4
 		box(view.x,y,s.x,152,"0a577da1")

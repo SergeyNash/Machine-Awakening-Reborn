@@ -40,6 +40,11 @@ func fire(r):
 		reserve -= 1
 		power = 3
 	var p:Vector2 = r.bot.position+Vector2(10*r.face,-5)
+	var v := aim(r,p)
+	shots.append({"p":p,"v":v*670,"power":power,"life":0.68})
+	r.sound.play()
+
+func aim(r,p:Vector2)->Vector2:
 	var v := Vector2(r.face,0)
 	var reach := 375.0
 	for u in units:
@@ -47,8 +52,7 @@ func fire(r):
 		if u.hp>0 and d.x*r.face>0 and absf(d.y)<95 and d.length()<reach:
 			reach = d.length()
 			v = d.normalized()
-	shots.append({"p":p,"v":v*670,"power":power,"life":0.68})
-	r.sound.play()
+	return v
 
 func tick(r,dt:float)->bool:
 	clock += dt
@@ -141,6 +145,9 @@ func paint(r):
 		r.draw_circle(p,5+sin(clock*6),c)
 		r.draw_circle(p,2,Color.WHITE)
 		if u.hp==2: r.box(p.x-8,p.y-18,16,2,"ff7656")
+	paint_shots(r)
+
+func paint_shots(r):
 	for s in shots:
 		var c := Color(["ff5932","52eaff","ffd448","e792ff"][s.power])
 		r.draw_line(s.p,s.p-s.v.normalized()*19,c,4+s.power)
@@ -153,7 +160,7 @@ func paint(r):
 			var v := Vector2.RIGHT.rotated(k*TAU/10)
 			r.draw_line(s.p+v*t*45,s.p+v*t*60,Color(1,0.4,0.1,1-t),3)
 
-func hud(r):
+func reticle(r):
 	var p := button(r)
 	r.draw_circle(p,33,Color("061a30ec"))
 	r.draw_circle(p,32,Color("ffcd59" if delay<=0 else "47778e"),false,2)
@@ -161,6 +168,10 @@ func hud(r):
 	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		r.draw_line(p+d*9,p+d*21,Color.WHITE,2)
 	r.draw_circle(p,4,Color("ffbd39"))
+
+func hud(r):
+	reticle(r)
+	var p := button(r)
 	if r.bot.position.x<680 and units[0].hp>0 and chain<2 and reserve==0:
 		r.centered(p.x-49,p.y-40,98,"ОГОНЬ",12,"ffdb82")
 	if reserve>0:

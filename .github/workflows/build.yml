@@ -123,20 +123,20 @@ jobs:
           cd build
           tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
           "$tools/zipalign" -f -P 16 4 unsigned.apk aligned.apk
-          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out Reborn-1.0-RC2.apk aligned.apk
-          "$tools/zipalign" -c -P 16 4 Reborn-1.0-RC2.apk
-          "$tools/apksigner" verify --print-certs Reborn-1.0-RC2.apk | tee certificate.txt
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android --out Reborn-0.23.0.apk aligned.apk
+          "$tools/zipalign" -c -P 16 4 Reborn-0.23.0.apk
+          "$tools/apksigner" verify --print-certs Reborn-0.23.0.apk | tee certificate.txt
           grep -q "certificate SHA-256 digest" certificate.txt
           if [[ "$VERIFY_UPDATE" == true ]]; then
             actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' certificate.txt)
             [[ "${actual,,}" == "${EXPECTED_CERT,,}" ]] || { echo "::error::Unexpected signing certificate"; exit 1; }
           fi
-          sha256sum Reborn-1.0-RC2.apk > SHA256.txt
+          sha256sum Reborn-0.23.0.apk > SHA256.txt
       - uses: actions/upload-artifact@v4
         with:
           name: Reborn-Android
           path: |
-            build/Reborn-1.0-RC2.apk
+            build/Reborn-0.23.0.apk
             build/SHA256.txt
             build/certificate.txt
       - id: hosting

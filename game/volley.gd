@@ -14,7 +14,7 @@ func advance(distance:float,radius:float,count:int,w:float,dt:float):
 	if distance>radius+46: armed = true
 	if armed and distance<=radius and shots.is_empty():
 		armed = false
-		for i in count: shots.append(1.03+i*0.68)
+		for i in count: shots.append(1.25+i*0.69)
 	for i in shots.size(): shots[i] -= dt/1.6
 	if not shots.is_empty() and shots[0]*w < -50: shots.pop_front()
 
@@ -26,7 +26,13 @@ func hits(px:float)->bool:
 func draw(r,left:float,y:float):
 	for u in shots:
 		var x := left+u*width
-		if x>left+width+16: continue
+		if x>left+width+18:
+			if u<1.26:
+				var edge := left+width-36
+				r.plate(Rect2(edge-17,y-30,47,37),"371425","ff9832")
+				r.centered(edge-17,y-5,47,"‹‹",24,"ffe295")
+				r.box(edge-17,y+10,47*clampf((1.26-u)*4,0,1),3,"ffb43b")
+			continue
 		var p := Vector2(x,y)
 		# The bright blade is centred on the hit test. The wake fades behind it.
 		var jet := 5.0*sin(39*r.elapsed)

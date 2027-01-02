@@ -126,6 +126,9 @@ func run():
 		if t>=46:
 			r.held[1] = 1
 		var x = r.bot.position.x
+		if r.can_fire() and t%14==0:
+			r.touch(8,r.combat.button(r),true)
+			r.music.stream_paused = true
 		if x>=3850 and x<3900 and not r.duo and not r.panel:
 			r.open_panel()
 			for n in [12,1,2,10]:
@@ -225,7 +228,7 @@ func run():
 	var jumped := false
 	for frame in 110:
 		trial.music.sample_clock(frame/60.0,0)
-		if frame==40:
+		if frame==66:
 			trial.jump = 0.13
 		await physics_frame
 		if abs(trial.works.round_x-trial.bot.position.x)<10 and trial.bot.position.y<210:
@@ -235,6 +238,39 @@ func run():
 		quit(28)
 		return
 	print("Projectile jump and save migration OK")
+	trial.held.clear()
+	for k in 85:
+		await physics_frame
+		if trial.deaths: break
+	if trial.deaths!=1 or absf(trial.strike_pos.x-11200)>90:
+		quit(135)
+		return
+	var gun = trial.combat
+	gun.reset()
+	trial.cooldown = 0
+	trial.music.cursor = 2
+	for power in [1,2,2,3]:
+		trial.music.phase = 0.5 if power==1 else 0.05
+		gun.delay = 0
+		gun.fire(trial)
+		if gun.shots.back().power!=power:
+			quit(136)
+			return
+	var salvo = trial.works.volley
+	salvo.reset()
+	var last_x := 2.0
+	for k in 150:
+		salvo.advance(0,85,1,960,1.0/60)
+		if salvo.shots.is_empty(): break
+		var sx:float = salvo.shots[0]
+		if sx>=last_x or (k==0 and sx<=1):
+			quit(137)
+			return
+		last_x = sx
+	if last_x>=0:
+		quit(138)
+		return
+	print("Combat and full screen volley OK")
 	trial.queue_free()
 	print("Campaign OK")
 	for tick in 15:

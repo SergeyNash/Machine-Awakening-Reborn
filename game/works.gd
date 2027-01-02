@@ -16,7 +16,7 @@ var travelled := false
 var head := Vector2(START,190)
 var length := 0.0
 var arm := Vector2.ZERO
-var round_x := 0.0
+var round_x := -1000.0
 var pulses := [false,false]
 var warning := [false,false]
 
@@ -43,8 +43,14 @@ func sync(room):
 
 func carry(r,dt)->bool:
 	if r.cooldown<=0:
-		volley.advance(absf(r.bot.position.x-10990),180,1,r.get_viewport_rect().size.x,dt)
-	round_x = r.scroll+volley.shots[0]*volley.width if not volley.shots.is_empty() else -1000.0
+		var x:float = r.bot.position.x
+		var distance := minf(absf(x-1440),minf(absf(x-4480),minf(absf(x-10270),absf(x-10840))))
+		volley.advance(distance,85,2 if x>10700 else 1,r.get_viewport_rect().size.x,dt)
+	round_x = -1000.0
+	for u in volley.shots:
+		if r.scroll+u*volley.width>=r.bot.position.x-23:
+			round_x = r.scroll+u*volley.width
+			break
 	var b:CharacterBody2D = r.bot
 	if travelled and not attached:
 		if b.position.x>END or b.position.x<9300: return false
@@ -94,7 +100,7 @@ func danger(p:Vector2)->bool:
 	return false
 
 func contact(r)->bool:
-	if r.bot.position.x<9400 or not danger(r.bot.position):
+	if not danger(r.bot.position):
 		return false
 	r.failure(false)
 	r.deaths += 1
@@ -260,7 +266,6 @@ func paint(r):
 					p = q
 			r.glow(10600,170,96,"3b97ff83")
 		signboard(r,10600,59,"РАЗРЯД" if phase<3 else "ИСКРЫ" if phase>=7 else "СВОБОДНО",c,116)
-	volley.draw(r,r.scroll,242)
 	if r.onscreen(10780,11170):
 		signboard(r,10944,136,"СТРЕЛА   •   ПРЫГАЙ",AMBER,174)
 	for i in 2:

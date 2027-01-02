@@ -220,7 +220,13 @@ func layout():
 func spawn_point()->Vector2:
 	return Vector2(checkpoint,anchor_y.get(int(checkpoint),247))
 
+var combat := preload("res://combat.gd").new()
+
+func can_fire()->bool:
+	return section!=0 and tower.level<0 and not stopped and not won and not panel and not near_console() and cooldown<=0
+
 func recover():
+	combat.reset()
 	works.volley.reset()
 	freight.reset()
 	bot.position = spawn_point()
@@ -464,6 +470,9 @@ func touch(id, pos, down):
 		if pos.distance_to(controls()[3])<24:
 			pause_game()
 		return
+	if can_fire() and pos.distance_to(combat.button(self))<38:
+		combat.fire(self)
+		return
 	if near_console() and (pos.distance_to(controls()[2]-Vector2(101,0))<45 or pos.distance_to(Vector2(console_x()-scroll,238+(get_viewport_rect().size.y-360)/2))<36):
 		open_panel()
 		return
@@ -495,6 +504,9 @@ func steer(direction:int,dt:float):
 	bot.velocity.x = move_toward(bot.velocity.x,direction*215,(3600 if not bot.is_on_floor() and direction else 1800)*dt)
 
 func _input(e):
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_X and can_fire():
+		combat.fire(self)
+		return
 	if e is InputEventScreenDrag:
 		if held.get(e.index,-1) in [0,1] and not stopped and not panel:
 			for i in 2:
@@ -605,6 +617,14 @@ func _physics_process(dt):
 	if section:
 		works.push(bot,dt)
 	bot.move_and_slide()
+	if section and combat.tick(self,dt):
+		failure(false)
+		deaths += 1
+		held.clear()
+		jump = 0
+		grace = 0
+		recover()
+		return
 	if section and works.contact(self):
 		return
 	if section and duplex_collision(old_x):
@@ -734,6 +754,9 @@ func _draw():
 	if section and not panel and view_end>tower.X:
 		tower.structure(self,s,y0+roundf(camera_y))
 		draw_set_transform(Vector2(-roundf(scroll),y0))
+	if section and not panel:
+		combat.paint(self)
+		works.volley.draw(self,scroll,242)
 	if cooldown<0.24:
 		shadows()
 	particles()
@@ -750,6 +773,7 @@ func _draw():
 	draw_set_transform(Vector2.ZERO)
 	if not won and not stopped:
 		hud(s,y0)
+		if can_fire(): combat.hud(self)
 		if tower.level==0: tower.prompt(self,s)
 	if stopped and not won:
 		selection(s)
@@ -1434,7 +1458,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"1.0-RC2   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.23.0   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)

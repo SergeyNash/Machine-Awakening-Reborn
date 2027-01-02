@@ -2,21 +2,37 @@ extends RefCounted
 
 # Screen space keeps the whole flight visible even if the player reverses.
 var shots:Array[float] = []
-var armed := true
 var width := 640.0
+var next_beat := -1
+var last_beat := -1.0
+var interval := 4
+const FLIGHT := 4.0
 
 func reset():
-	armed = true
+	next_beat = -1
+	last_beat = -1.0
 	shots.clear()
 
-func advance(distance:float,radius:float,count:int,w:float,dt:float):
+# Logical time is the unwrapped audio cursor, including its fractional part.
+# The warning occupies one beat. The tip crosses x=width on the launch beat.
+func advance(inside:bool,spacing:int,w:float,beat:float):
 	width = w
-	if distance>radius+46: armed = true
-	if armed and distance<=radius and shots.is_empty():
-		armed = false
-		for i in count: shots.append(1.25+i*0.69)
-	for i in shots.size(): shots[i] -= dt/1.6
-	if not shots.is_empty() and shots[0]*w < -50: shots.pop_front()
+	if beat<0 or beat<last_beat or (last_beat>=0 and beat-last_beat>1.0):
+		reset()
+	if beat<0: return
+	if last_beat>=0:
+		for i in shots.size(): shots[i] -= (beat-last_beat)/FLIGHT
+	last_beat = beat
+	while not shots.is_empty() and shots[0]*w < -65: shots.pop_front()
+	if not inside:
+		next_beat = -1
+		return
+	if next_beat<0 or interval!=spacing:
+		interval = spacing
+		next_beat = ceili(beat+0.98)
+	if beat>=next_beat-1.0:
+		shots.append(1.0+(next_beat-beat)/FLIGHT)
+		next_beat += interval
 
 func hits(px:float)->bool:
 	for u in shots:

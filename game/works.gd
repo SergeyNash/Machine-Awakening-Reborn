@@ -17,6 +17,7 @@ var head := Vector2(START,190)
 var length := 0.0
 var arm := Vector2.ZERO
 var round_x := -1000.0
+var arrow_strike := false
 var pulses := [false,false]
 var warning := [false,false]
 
@@ -44,8 +45,9 @@ func sync(room):
 func carry(r,dt)->bool:
 	if r.cooldown<=0:
 		var x:float = r.bot.position.x
-		var distance := minf(absf(x-1440),minf(absf(x-4480),minf(absf(x-10270),absf(x-10840))))
-		volley.advance(distance,85,2 if x>10700 else 1,r.get_viewport_rect().size.x,dt)
+		var fast := x>=10730 and x<=11200
+		var inside := fast or (x>=1372 and x<=1590) or (x>=4360 and x<=4700) or (x>=10150 and x<=10385)
+		volley.advance(inside,3 if fast else 4,r.get_viewport_rect().size.x,r.music.cursor+r.music.phase)
 	round_x = -1000.0
 	for u in volley.shots:
 		if r.scroll+u*volley.width>=r.bot.position.x-23:
@@ -103,6 +105,7 @@ func contact(r)->bool:
 	if not danger(r.bot.position):
 		return false
 	r.failure(false)
+	arrow_strike = absf(r.bot.position.x-round_x)<23 and absf(r.bot.position.y-242)<25
 	r.deaths += 1
 	r.held.clear()
 	r.jump = 0
@@ -267,7 +270,7 @@ func paint(r):
 			r.glow(10600,170,96,"3b97ff83")
 		signboard(r,10600,59,"РАЗРЯД" if phase<3 else "ИСКРЫ" if phase>=7 else "СВОБОДНО",c,116)
 	if r.onscreen(10780,11170):
-		signboard(r,10944,136,"СТРЕЛА   •   ПРЫГАЙ",AMBER,174)
+		signboard(r,10944,136,"СТРЕЛЫ • КАЖДЫЕ 3 ДОЛИ",AMBER,207)
 	for i in 2:
 		var x:int = BEAMS[i]
 		if not r.onscreen(x-100,x+100): continue

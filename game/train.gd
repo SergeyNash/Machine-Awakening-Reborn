@@ -51,17 +51,20 @@ func _physics_process(dt):
 		if ride_to>=0:
 			volley.reset()
 		elif cooldown<=0 and reboot<=0:
+			music.tick()
+			var inside := false
 			for p in TRAPS:
 				if p[0]==row and p[2] in [5,7]:
 					var double:bool = p[2]==7
-					volley.advance(absf(bot.position.x-p[1]),245 if double else 210,2 if double else 1,get_viewport_rect().size.x,dt)
+					inside = absf(bot.position.x-p[1])<=(245 if double else 135)
+			volley.advance(inside,3 if row==1 else 4,get_viewport_rect().size.x,music.cursor+music.phase)
 		distance += dt*(230+count_bits(flags&7)*60)*(1-smoothstep(0,2.4,reboot))
 	super._physics_process(dt)
 
 func interaction_hint()->String:
 	for u in volley.shots:
 		if u*volley.width>=bot.position.x-view.x-23:
-			return "Стрелы справа • два прыжка" if row==1 and volley.shots.size()==2 and volley.shots[0]*volley.width>=bot.position.x-view.x-23 else "Стрела справа • прыгай"
+			return "Стрелы справа • каждые %d доли" % volley.interval
 	return ""
 
 func moving_hit()->bool:

@@ -115,7 +115,9 @@ func capture():
 			await shot(r,"-lift")
 			r.ride_to = -1
 		if level=="train":
-			r.volley.advance(0,210,1,root.get_visible_rect().size.x,0.42)
+			r.volley.advance(true,4,root.get_visible_rect().size.x,0.0)
+			r.volley.advance(true,4,root.get_visible_rect().size.x,1.0)
+			r.volley.advance(true,4,root.get_visible_rect().size.x,1.9)
 			await shot(r,"-arrow")
 		r.task = 1
 		r.beat = 7.98

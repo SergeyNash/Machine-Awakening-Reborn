@@ -40,8 +40,17 @@ func run():
 		r.home = Vector2i(4070 if lane==1 else 2530,lane)
 		r.restore()
 		r.view = r.focus()
-		for k in 70: await step()
-		if r.deaths!=1:
+		var jumps := 0
+		for k in 325:
+			if jumps<2 and r.bot.is_on_floor():
+				for u in r.volley.shots:
+					if u>0.5 and u<0.67:
+						r.jump = 0.13
+						jumps += 1
+						break
+			await step()
+			if r.deaths: break
+		if r.deaths!=1 or jumps!=2:
 			quit(63)
 			return
 		r.queue_free()

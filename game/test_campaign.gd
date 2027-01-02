@@ -242,7 +242,7 @@ func run():
 	var jumped := false
 	for frame in 110:
 		trial.music.sample_clock(frame/60.0,0)
-		if frame==66:
+		if frame==59:
 			trial.jump = 0.13
 		await physics_frame
 		if abs(trial.works.round_x-trial.bot.position.x)<10 and trial.bot.position.y<210:
@@ -254,6 +254,7 @@ func run():
 	print("Projectile jump and save migration OK")
 	trial.held.clear()
 	for k in 85:
+		trial.music.sample_clock(((110+k)%180)/60.0,0)
 		await physics_frame
 		if trial.deaths: break
 	if trial.deaths!=1 or absf(trial.strike_pos.x-11200)>90:
@@ -271,19 +272,30 @@ func run():
 			quit(136)
 			return
 	var salvo = trial.works.volley
-	salvo.reset()
-	var last_x := 2.0
-	for k in 150:
-		salvo.advance(0,85,1,960,1.0/60)
-		if salvo.shots.is_empty(): break
-		var sx:float = salvo.shots[0]
-		if sx>=last_x or (k==0 and sx<=1):
-			quit(137)
+	for spacing in [3,4]:
+		salvo.reset()
+		var launches := []
+		var previous := 1.5
+		for k in 601:
+			var beat := k/20.0
+			salvo.advance(true,spacing,960,beat)
+			if k<105 and (salvo.shots.is_empty() or salvo.shots[0]>=previous):
+				quit(137)
+				return
+			if k<105: previous = salvo.shots[0]
+			for u in salvo.shots:
+				if is_equal_approx(u,1.0): launches.append(roundi(beat))
+		if previous>=0 or launches.size()!=ceili(30.0/spacing):
+			quit(138)
 			return
-		last_x = sx
-	if last_x>=0:
-		quit(138)
-		return
+		for i in launches.size():
+			if launches[i]!=1+i*spacing:
+				quit(155)
+				return
+		for k in 130: salvo.advance(false,spacing,960,30+k/20.0)
+		if not salvo.shots.is_empty():
+			quit(156)
+			return
 	print("Combat and full screen volley OK")
 	trial.queue_free()
 	print("Campaign OK")

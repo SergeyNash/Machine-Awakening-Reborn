@@ -1142,6 +1142,7 @@ var dust_dir := 0
 var dust_force := 0.0
 
 func failure(is_fall:bool):
+	works.arrow_strike = false
 	strike_pos = bot.position
 	fall_out = is_fall
 	failure_length = 0.8 if is_fall else 0.75
@@ -1349,7 +1350,7 @@ func hud(s,y0):
 				centered(cx-125,67,250,msg,13,ICE)
 	if cooldown>0:
 		plate(Rect2(cx-163,80,326,38),"071928f5",GOLD)
-		centered(cx-163,104,326,works.advice(strike_pos.x) if strike_pos.x>=7700 else "Дождись платформы у края" if fall_out and (absf(strike_pos.x-2556)<120 or absf(strike_pos.x-6016)<120) else "Люк открылся! Дождись закрытия" if fall_out else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
+		centered(cx-163,104,326,"Стрелы летят в ритм • прыгай" if works.arrow_strike else works.advice(strike_pos.x) if strike_pos.x>=7700 else "Дождись платформы у края" if fall_out and (absf(strike_pos.x-2556)<120 or absf(strike_pos.x-6016)<120) else "Люк открылся! Дождись закрытия" if fall_out else "Пресс! Сдвинь удары ближе друг к другу",13,"ffe8b5")
 
 func editor_hud(s:Vector2):
 	var targets = buttons()
@@ -1465,7 +1466,7 @@ func selection(s:Vector2):
 	slash(x,y+12,4)
 	label(x+33,y+22,"П А У З А",17)
 	centered(x+168,y+22,205,"ВЫБОР РОБОТА",13,ICE)
-	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.25.1   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
+	draw_string(ThemeDB.fallback_font,Vector2(x+402,y+21),"0.25.2   ·   "+BUILD,HORIZONTAL_ALIGNMENT_RIGHT,138,11,Color("79afbb"))
 	box(x,y+34,540,1,"376078")
 	for i in 3:
 		var r := card(i)

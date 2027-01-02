@@ -64,11 +64,11 @@ func water_check(path)->bool:
 				if not states.has(next): states.append(next)
 		pot.fill = start
 		for k in 16:
-			if pot.fill==pot.GOAL: break
+			if pot.fill==pot.goal: break
 			var h:Vector2i = pot.hint()
 			if h.x<0: return false
 			pot.fill = pot.move(pot.fill,h.x,h.y)
-		if pot.fill!=pot.GOAL: return false
+		if pot.fill!=pot.goal: return false
 	print("Hints OK ",states.size())
 	r.home = Vector2i(1384,1)
 	r.restore()

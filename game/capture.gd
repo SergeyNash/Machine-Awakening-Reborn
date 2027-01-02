@@ -125,7 +125,13 @@ func capture():
 	forge.restore()
 	forge.view = forge.focus()
 	forge.beat = 1.0
+	forge.guards.tick(forge,0.0)
 	await shot(forge,"-start27")
+	forge.task = 1
+	forge.pot = preload("res://crucible.gd").new(1)
+	await shot(forge,"-startcups")
+	forge.task = 0
+	forge.pot = preload("res://crucible.gd").new()
 	forge.home = Vector2i(2830,2)
 	forge.flags = 3
 	forge.restore()
@@ -151,6 +157,14 @@ func capture():
 		root.add_child(r)
 		r.set_physics_process(false)
 		r.music.freeze_audio()
+		if level=="train":
+			r.guards.tick(r,0.0)
+			await shot(r,"-starttrain")
+			r.task = 1
+			r.points = preload("res://turnout.gd").new(1)
+			await shot(r,"-startpoints")
+			r.task = 0
+			r.points = preload("res://turnout.gd").new()
 		for place in [[1350,0],[2790,1],[2590,2]] if level=="train" else [[1050,1],[1840,0],[2040,2]] if level=="prism" else [[2110,2],[1820,0],[2200,4]]:
 			r.home = Vector2i(place[0],place[1])
 			r.restore()
@@ -209,7 +223,7 @@ func capture():
 			r.volley.advance(true,4,root.get_visible_rect().size.x,1.0)
 			r.volley.advance(true,4,root.get_visible_rect().size.x,1.9)
 			await shot(r,"-arrow")
-		r.task = 1
+		r.task = 8 if level=="train" else 1
 		r.beat = 7.98
 		await shot(r,"-"+level+"-wait")
 		r.beat = 0.93

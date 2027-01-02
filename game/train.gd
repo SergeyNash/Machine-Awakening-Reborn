@@ -11,11 +11,11 @@ var distance := 0.0
 func _init():
 	world_id = 4
 	home = Vector2i(190,1)
-	guards.units.resize(3)
-	for i in 3:
+	guards.units.resize(6)
+	for i in 6:
 		var u = guards.units[i]
-		u.row = [1,0,1][i]
-		u.x = [3480,3390,4980][i]
+		u.row = [1,0,1,1,2,0][i]
+		u.x = [3480,3390,4980,478,657,833][i]
 		u.guard = false
 		u.hp = 2
 		u.turret = i==0
@@ -61,7 +61,7 @@ func restore():
 	super.restore()
 
 func _physics_process(dt):
-	if task==4 and not stopped and points.travel>=0:
+	if task in [1,2,4] and not stopped and points.travel>=0:
 		points.travel += dt
 		if points.travel>=1.8: activate_node()
 	if not stopped and not map_open and not task:
@@ -83,6 +83,7 @@ func _physics_process(dt):
 func interaction_hint()->String:
 	if row==1 and absf(bot.position.x-682)<105: return "Прыгай через груз"
 	if extra_action()!="": return "Верни питание двери"
+	if node_here()==4 and flags&4: return "Пульт • повторить стрелки"
 	if link()>=0: return "Люк • "+("на крышу" if link()==0 else "под вагон" if link()==2 else "в салон")
 	if row==1 and bot.position.x<300: return "Верхний и нижний пути через люки"
 	if guards.hint(self)!="": return "Огонь • целься по ходу движения"
@@ -322,7 +323,7 @@ func steer(d:int,dt:float):
 
 func touch(id,pos,down):
 	if reboot>0 and not won: return
-	if task==4 and not stopped:
+	if task in [1,2,4] and not stopped:
 		if down: points.tap(self,pos-points.origin(self))
 		return
 	if down and can_fire() and pos.distance_to(guards.button(self))<36:
@@ -332,13 +333,13 @@ func touch(id,pos,down):
 	super.touch(id,pos,down)
 
 func back_requested():
-	if task==4 and points.travel>=0 and not stopped: return
+	if task in [1,2,4] and points.travel>=0 and not stopped: return
 	super.back_requested()
 
 func _input(e):
 	if reboot>0 and not won: return
 	if e is InputEventKey and not stopped:
-		if task==4:
+		if task in [1,2,4]:
 			if e.pressed and not e.echo and e.keycode==KEY_ESCAPE: back_requested()
 			return
 		if e.keycode==KEY_X and e.pressed and not e.echo and can_fire():
@@ -350,7 +351,7 @@ func _draw():
 	if reboot>0 and not stopped and not won:
 		rail.escape(self,get_viewport_rect().size,reboot)
 		return
-	if task==4 and not stopped:
+	if task in [1,2,4] and not stopped:
 		points.draw(self)
 		return
 	super._draw()
@@ -370,7 +371,7 @@ func _ready():
 	var cfg := ConfigFile.new()
 	if flags&8: return
 	if cfg.load(store_path)==OK and not int(cfg.get_value("r","flags",0))&8:
-		guards.disabled = int(cfg.get_value("r","enemies",0))&7
+		guards.disabled = int(cfg.get_value("r","enemies",0))&63
 		if cfg.get_value("r","door",false): open_door()
 
 func save_extra(cfg:ConfigFile):
@@ -384,6 +385,23 @@ func open_door():
 func extra_action()->String:
 	return "Дверь" if row==1 and absf(bot.position.x-886)<55 and WALLS.has([1360,1,0]) else ""
 
+func interact():
+	var id := node_here()
+	if id==4 and flags&4 and not task and ride_to<0 and cooldown<=0 and bot.is_on_floor():
+		task = 4
+		held.clear()
+		bot.velocity = Vector2.ZERO
+		jump = 0
+	else: super.interact()
+	if task in [1,2,4]: points = preload("res://turnout.gd").new(task)
+
+func activate_node():
+	if task==4 and flags&4:
+		task = 0
+		say("Обход уже включён")
+		return
+	super.activate_node()
+
 func terrain_action()->bool:
 	if extra_action()=="": return false
 	open_door()
@@ -394,3 +412,6 @@ func terrain_action()->bool:
 
 func cargo_x()->float:
 	return 682+19*sin(distance/145)
+
+func action_label()->String:
+	return "Стрелки" if node_here() in [1,2,4] else "Пульт"

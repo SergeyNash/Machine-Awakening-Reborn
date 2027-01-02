@@ -1,7 +1,14 @@
 extends RefCounted
 
 const CAP = [8,5,3]
-const GOAL = [4,4,0]
+var goal := [4,4,0]
+var stage := 4
+
+func _init(id:int=4):
+	stage = id
+	if id==1: goal = [5,0,3]
+	if id==2: goal = [3,2,3]
+
 const HOT = "ff992e"
 const MINT = "51ffdf"
 const INK = "051529"
@@ -32,12 +39,12 @@ func hint()->Vector2i:
 				if seen.has(str(b)): continue
 				seen[str(b)] = true
 				var first:Vector2i = Vector2i(i,j) if pair[1].x<0 else pair[1]
-				if b==GOAL: return first
+				if b==goal: return first
 				queue.append([b,first])
 	return Vector2i(-1,-1)
 
 func select(i:int):
-	if flow>0 or fill==GOAL: return
+	if flow>0 or fill==goal: return
 	advice = ""
 	if i==source:
 		source = -1
@@ -56,7 +63,7 @@ func tick(dt:float):
 	if flow>0:
 		flow = maxf(0,flow-dt)
 		if flow==0: source = -1
-	elif fill==GOAL: casting += dt
+	elif fill==goal: casting += dt
 
 func origin(r)->Vector2:
 	return (r.get_viewport_rect().size-Vector2(560,340))/2
@@ -69,7 +76,7 @@ func button(i:int)->Rect2:
 
 func tap(r,p:Vector2):
 	if flow>0: return
-	if fill==GOAL:
+	if fill==goal:
 		if casting>=1.6 and button(1).has_point(p):
 			r.activate_node()
 		return
@@ -93,6 +100,20 @@ func draw(r):
 	r.box(0,0,s.x,s.y,"030b1b")
 	r.draw_set_transform(origin(r))
 	r.plate(Rect2(4,4,552,332),INK,HOT,16)
+	if stage!=4 and casting>0:
+		r.centered(0,49,560,"ФОРМА ЗАКРЕПЛЕНА" if stage==1 else "МЕТАЛЛ ЗАГРУЖЕН",20,MINT)
+		for i in 3:
+			var x := 110+170*i
+			r.alloy(x-43,100,86,121)
+			r.box(x-36,107,72,107,INK)
+			r.box(x-36,214-12*fill[i],72,12*fill[i],HOT)
+			r.glow(x,185,76,HOT+"77")
+			r.centered(x-58,249,116,"%d / %d" % [fill[i],CAP[i]],18,MINT)
+		if casting>=1.6:
+			r.plate(button(1),MINT,MINT)
+			r.centered(200,305,160,"Продолжить",16,INK)
+		r.draw_set_transform(Vector2.ZERO)
+		return
 	if casting>0:
 		var t := smoothstep(0,1.3,casting)
 		var c := Color(HOT).lerp(Color(MINT),t)
@@ -115,14 +136,14 @@ func draw(r):
 			r.centered(200,305,160,"Забрать",18,INK)
 		r.draw_set_transform(Vector2.ZERO)
 		return
-	r.centered(0,34,560,"ОТЛЕЙ ШЕСТЕРНЮ",20,HOT)
-	r.centered(0,58,560,"Для двух половин формы нужно по 4 меры в ковшах 1 и 2",15,"fff0cb")
+	r.centered(0,34,560,{1:"ПРОГРЕЙ ФОРМУ",2:"РАЗДЕЛИ МЕТАЛЛ",4:"ОТЛЕЙ ШЕСТЕРНЮ"}[stage],20,HOT)
+	r.centered(0,58,560,"Отмерь по меткам слева направо  •  %d   /   %d   /   %d" % goal,15,"fff0cb")
 	for i in 3:
 		var rect := cup(i)
 		var x := rect.get_center().x
 		var amount := float(fill[i])
 		if flow>0: amount = lerpf(amount,history.back()[i],flow/0.45)
-		var c:String = MINT if i==source else HOT if i<2 and amount==4 else "406481"
+		var c:String = MINT if i==source else HOT if goal[i]>0 and amount==goal[i] else "406481"
 		r.plate(rect,"0c2338",c,10)
 		r.centered(x-75,101,150,"КОВШ "+str(i+1),14,c if c!="406481" else "ddfaff")
 		var top:int = 198-CAP[i]*10
@@ -133,7 +154,7 @@ func draw(r):
 			r.box(x-39,198-10*amount,78,3,"ffe28b")
 			r.glow(x,198-5*amount,59,"ff75188a")
 		for n in CAP[i]: r.box(x-39,197-n*10,9,1,"fff7ba")
-		if i<2: r.box(x-52,157,104,2,MINT)
+		if goal[i]>0: r.box(x-52,197-10*goal[i],104,2,MINT)
 		r.centered(x-70,226,140,"%d / %d" % [roundi(amount),CAP[i]],18,"ffffff")
 	if flow>0:
 		var a := cup(source).get_center().x

@@ -19,7 +19,7 @@ func go(x:int):
 			for k in 10: await step()
 			if absf(r.bot.position.x-x)<30 and r.bot.is_on_floor(): return
 			continue
-		if r.world_id==4 and r.can_fire() and j%14==0: r.touch(8,r.guards.button(r),true)
+		if r.world_id in [3,4] and r.can_fire() and j%14==0: r.touch(8,r.guards.button(r),true)
 		if r.world_id==2 and r.can_fire() and j%14==0:
 			r.touch(8,r.security.button(r),true)
 		var wait := false
@@ -123,6 +123,21 @@ func use(x:int):
 	await go(x)
 	r.touch(7,r.controls()[2]-Vector2(101,0),true)
 	if r.world_id==2 and r.panel_id: await wire()
+	if r.world_id==4 and r.task in [1,2]:
+		var o = r.points.origin(r)
+		for i in ([0] if r.task==1 else [1,2]): r.touch(7,o+Vector2(120+i*94,130),true)
+		r.touch(7,o+r.points.RUN.get_center(),true)
+		for k in 115: await step()
+		if r.task: quit(176)
+	if r.world_id==3 and r.task in [1,2]:
+		var o = r.pot.origin(r)
+		for i in ([0,2] if r.task==1 else [0,1,1,2]):
+			r.touch(7,o+r.pot.cup(i).get_center(),true)
+			if r.pot.flow>0:
+				for k in 30: await step()
+		for k in 105: await step()
+		r.touch(7,o+r.pot.button(1).get_center(),true)
+		if r.task: quit(177)
 	if r.world_id==3 and r.task==4:
 		var pot = r.pot
 		var offset = pot.origin(r)

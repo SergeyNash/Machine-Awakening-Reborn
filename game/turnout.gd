@@ -1,10 +1,18 @@
 extends RefCounted
 
 var switches := [false,false,true,false]
-const PAIRS = [0,1,1,2]
+var PAIRS = [0,1,1,2]
 const RUN = Rect2(304,266,214,48)
 const EXIT = Rect2(42,266,140,48)
 var travel := -1.0
+var destination := 3
+
+func _init(id:int=4):
+	if id in [1,2]:
+		destination = id
+		switches = [false,false,false,false]
+	if id==2: PAIRS = [1,0,1,2]
+
 
 func origin(r)->Vector2:
 	return (r.get_viewport_rect().size-Vector2(560,340))/2
@@ -25,7 +33,7 @@ func path()->PackedVector2Array:
 	return pts
 
 func ready()->bool:
-	return path()[-1].y==219
+	return path()[-1].y==99+40*destination
 
 func tap(r,p:Vector2):
 	if travel>=0: return
@@ -41,8 +49,8 @@ func draw(r):
 	r.box(0,0,s.x,s.y,"030b19")
 	r.draw_set_transform(origin(r))
 	r.plate(Rect2(5,5,550,330),r.INK,r.CYAN,16)
-	r.centered(0,35,560,"МОСТ РАЗРУШЕН",20,r.AMBER)
-	r.centered(0,60,560,"Касайся секций пути. Проведи поезд к зелёному выходу.",15,r.ICE)
+	r.centered(0,35,560,["","АНТЕННА • НАПРАВЬ СИГНАЛ","НАСОС • СОЕДИНИ ТРУБЫ","МОСТ РАЗРУШЕН"][destination],20,r.AMBER)
+	r.centered(0,60,560,"Переключай секции касанием. Соедини вход с зелёным выходом.",15,r.ICE)
 	for k in 4:
 		var x := 82+k*94
 		r.plate(Rect2(x-6,76,90,168),"0d2f42" if switches[k] else "102038","457496")
@@ -54,8 +62,8 @@ func draw(r):
 	for i in 4:
 		var y := 99+i*40
 		r.draw_line(Vector2(442,y),Vector2(488,y),Color("668296"),4)
-		r.draw_circle(Vector2(495,y),12,Color(r.MINT if i==3 else r.RED))
-		r.centered(480,y+5,30,"✓" if i==3 else "×",16,r.INK)
+		r.draw_circle(Vector2(495,y),12,Color(r.MINT if i==destination else r.RED))
+		r.centered(480,y+5,30,"✓" if i==destination else "×",16,r.INK)
 	var pts := path()
 	r.draw_polyline(pts,Color(r.MINT if ready() else r.GOLD),5,true)
 	var t := clampf(travel*5.5,0,8.99)
@@ -65,5 +73,5 @@ func draw(r):
 	r.plate(EXIT,r.INK,"728597")
 	r.centered(42,296,140,"Назад",16,r.ICE)
 	r.plate(RUN,r.MINT if ready() else "193041","4c7b91")
-	r.centered(304,296,214,"Путь готов" if travel>=0 else "Перевести" if ready() else "Тупик",17,r.INK if ready() else r.GOLD)
+	r.centered(304,296,214,"Путь готов" if travel>=0 else ("Перевести" if destination==3 else "Включить") if ready() else "Тупик",17,r.INK if ready() else r.GOLD)
 	r.draw_set_transform(Vector2.ZERO)

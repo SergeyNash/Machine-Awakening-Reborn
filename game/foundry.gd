@@ -1,10 +1,19 @@
 extends "res://reactor.gd"
 
+var guards := preload("res://security.gd").new()
 var cooled := {}
 const FLOW = "ff6b20"
 
 func _init():
 	world_id = 3
+	guards.units.resize(6)
+	for i in 6:
+		var u = guards.units[i]
+		u.row = [2,1,0,3,4,2][i]
+		u.x = [820,1220,1890,1850,3450,3230][i]
+		u.guard = false
+		u.hp = 2
+		u.turret = i in [2,4]
 	store_path = "user://foundry13.cfg"
 	title = "Литейная"
 	legend = "Ф Форма   М Металл   П Печь   Т Поезд"
@@ -173,6 +182,32 @@ func interaction_hint()->String:
 			return "Фонтан • беги на зелёный"
 	return ""
 
+func can_fire()->bool:
+	return not task and not stopped and not won and not map_open and ride_to<0 and reboot<=0 and cooldown<=0
+
+func walk(dt):
+	guards.tick(self,dt)
+	super.walk(dt)
+
+func restore():
+	guards.reset()
+	super.restore()
+
+func moving_hit()->bool:
+	return guards.hit
+
+func draw_water(_s):
+	guards.paint(self)
+
+func save_extra(cfg:ConfigFile):
+	cfg.set_value("r","enemies",guards.disabled)
+
+func _ready():
+	super._ready()
+	var cfg := ConfigFile.new()
+	if cfg.load(store_path)==OK and not int(cfg.get_value("r","flags",0))&8:
+		guards.disabled = int(cfg.get_value("r","enemies",0))&63
+
 func geyser(p):
 	var x:int = p[1]
 	var y := floor_at(p[0])
@@ -206,27 +241,37 @@ func geyser(p):
 	box(x-48,y-159,96*(1-t/3 if hot else (8-t)/5),5,c)
 
 func touch(id,pos,down):
-	if task==4 and not stopped:
+	if task in [1,2,4] and not stopped:
 		if down: pot.tap(self,pos-pot.origin(self))
+		return
+	if down and can_fire() and pos.distance_to(guards.button(self))<36:
+		held.erase(id)
+		guards.fire(self)
 		return
 	super.touch(id,pos,down)
 
 func _input(e):
-	if task==4 and not stopped and e is InputEventKey:
+	if task in [1,2,4] and not stopped and e is InputEventKey:
 		if e.pressed and not e.echo:
 			if e.keycode==KEY_ESCAPE: back_requested()
 			elif e.keycode in [KEY_1,KEY_2,KEY_3]: pot.select(e.keycode-KEY_1)
 			elif e.keycode==KEY_ENTER and pot.casting>=1.6: activate_node()
 		return
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_X and can_fire():
+		guards.fire(self)
+		return
 	super._input(e)
 
 func _physics_process(dt):
-	if task==4 and not stopped: pot.tick(dt)
+	if task in [1,2,4] and not stopped: pot.tick(dt)
+	if ride_to>=0: guards.reset()
 	super._physics_process(dt)
 
 func _draw():
-	if task==4 and not stopped: pot.draw(self)
-	else: super._draw()
+	if task in [1,2,4] and not stopped: pot.draw(self)
+	else:
+		super._draw()
+		if can_fire(): guards.reticle(self)
 
 # A save from before the casting puzzle can already include the gear.
 # Replay at the furnace without changing the saved checkpoint.
@@ -239,6 +284,7 @@ func interact():
 		jump = 0
 		return
 	super.interact()
+	if task in [1,2,4]: pot = preload("res://crucible.gd").new(task)
 
 func activate_node():
 	if task==4 and flags&4:
@@ -246,3 +292,6 @@ func activate_node():
 		say("Отливка готова • к поезду Т")
 		return
 	super.activate_node()
+
+func action_label()->String:
+	return "Ковши" if node_here() in [1,2,4] else "Пульт"

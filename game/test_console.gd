@@ -24,7 +24,7 @@ func run():
 			return
 		r.set_physics_process(false)
 		r.music.freeze_audio()
-		r.task = 1
+		r.task = 8 if level=="train" else 1
 		r.beat = 7.99
 		if r.cue_ready():
 			quit(107)

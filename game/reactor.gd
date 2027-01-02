@@ -697,7 +697,10 @@ func _draw():
 		if extra_action()!="" and draw_special(p): return
 		draw_circle(p,36,Color(INK))
 		draw_circle(p,34,Color(GOLD),false,2)
-		centered(p.x-34,p.y+5,68,extra_action() if extra_action()!="" else ("Вверх" if link()<row else "Вниз") if link()>=0 else ("Архив" if node_here()>8 else "Пульт"),14,GOLD)
+		centered(p.x-34,p.y+5,68,extra_action() if extra_action()!="" else ("Вверх" if link()<row else "Вниз") if link()>=0 else ("Архив" if node_here()>8 else action_label()),14,GOLD)
+
+func action_label()->String:
+	return "Пульт"
 
 func draw_special(_p:Vector2)->bool:
 	return false

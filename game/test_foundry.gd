@@ -43,6 +43,33 @@ func lift_check(path)->bool:
 func water_check(path)->bool:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	await load_room(path)
+	var jet = [2,2940,5,1]
+	for phase in [0.0,2.99,3.0,7.99]:
+		r.beat = phase-1
+		if r.extra_danger(jet)!=(phase<3): return false
+	var pot = r.pot
+	pot.select(0)
+	pot.select(2)
+	pot.tick(0.5)
+	pot.tap(r,pot.button(1).get_center())
+	if pot.fill!=[8,0,0]: return false
+	var states := [[8,0,0]]
+	var idx := 0
+	while idx<states.size():
+		var start:Array = states[idx]
+		idx += 1
+		for i in 3:
+			for j in 3:
+				var next:Array = pot.move(start,i,j)
+				if not states.has(next): states.append(next)
+		pot.fill = start
+		for k in 16:
+			if pot.fill==pot.GOAL: break
+			var h:Vector2i = pot.hint()
+			if h.x<0: return false
+			pot.fill = pot.move(pot.fill,h.x,h.y)
+		if pot.fill!=pot.GOAL: return false
+	print("Hints OK ",states.size())
 	r.home = Vector2i(1384,1)
 	r.restore()
 	for i in 6: await step()

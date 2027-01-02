@@ -116,6 +116,30 @@ func capture():
 		await shot(station,"-ignition"+str(b))
 	station.queue_free()
 	await process_frame
+	var forge = load("res://foundry.tscn").instantiate()
+	forge.store_path = "user://capture-forge.cfg"
+	root.add_child(forge)
+	forge.set_physics_process(false)
+	forge.music.freeze_audio()
+	forge.home = Vector2i(2830,2)
+	forge.flags = 3
+	forge.restore()
+	forge.view = forge.focus()
+	forge.beat = 0.4
+	await shot(forge,"-forge1")
+	forge.beat = 3.2
+	await shot(forge,"-forge2")
+	forge.task = 4
+	forge.pot.select(0)
+	forge.pot.select(1)
+	forge.pot.tick(0.27)
+	await shot(forge,"-forge3")
+	forge.pot.fill = [4,4,0]
+	forge.pot.flow = 0
+	forge.pot.casting = 2
+	await shot(forge,"-forge4")
+	forge.queue_free()
+	await process_frame
 	for level in ["train","prism","core"]:
 		var r = load("res://"+level+".tscn").instantiate()
 		r.store_path = "user://capture-"+level+".cfg"

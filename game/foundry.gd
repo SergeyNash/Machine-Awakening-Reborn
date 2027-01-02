@@ -18,7 +18,7 @@ func _init():
 	LINKS = [[850,1],[1180,2],[1690,0],[3440,0],[2680,1],[1970,2],[2280,3],[3400,3],[3750,1],[1040,3]]
 	NODES = [[600,0,1,"Ф • ФОРМА"],[4070,4,2,"М • МЕТАЛЛ"],[2350,2,4,"П • ПЕЧЬ"],[4240,2,8,"Т • ПОЕЗД"],[4000,0,16,"ПАМЯТЬ I"],[630,4,32,"ПАМЯТЬ II"]]
 	WALLS = [[1460,2,1],[3190,2,4],[2140,1,0],[2980,1,4],[2660,3,2],[1890,4,0]]
-	TRAPS = [[0,940,3,0],[0,1420,2,1],[0,2190,3,4],[0,2660,1,3],[0,3130,2,0],[0,3710,3,1],[1,1150,1,0],[1,1450,3,0],[1,3230,1,3],[2,1720,2,1],[2,2940,3,1],[2,3950,1,5],[3,1470,3,3],[3,3010,2,2],[3,3720,3,5],[4,1370,1,0],[4,2540,3,1],[4,3110,2,0],[4,3770,3,5]]
+	TRAPS = [[0,940,3,0],[0,1420,2,1],[0,2190,5,4],[0,2660,1,3],[0,3130,2,0],[0,3710,3,1],[1,1150,1,0],[1,1450,3,0],[1,3230,1,3],[2,1720,2,1],[2,2940,5,1],[2,3950,1,5],[3,1470,5,3],[3,3010,2,2],[3,3720,3,5],[4,1370,1,0],[4,2540,5,1],[4,3110,2,0],[4,3770,3,5]]
 	PITS = [[0,1190],[0,2430],[0,2880],[2,3500],[3,1730],[4,2810],[4,3580]]
 
 func objective()->String:
@@ -37,6 +37,7 @@ func pattern()->Array:
 	return [0,3,4,6,7]
 
 func extra_danger(p)->bool:
+	if p[2]==5: return fposmod(beat+p[3],8)<3
 	return p[2]==3 and elapsed>=cooled.get(p[1],0.0)
 
 func pour()->int:
@@ -76,6 +77,9 @@ func terrain_action()->bool:
 	return true
 
 func trap_art(p):
+	if p[2]==5:
+		geyser(p)
+		return
 	if p[2]!=3:
 		super.trap_art(p)
 		return
@@ -158,3 +162,67 @@ func machine_at(n):
 				draw_line(center+v*28,center+v*41,Color(c),10)
 			ring(center,33,c,elapsed*0.4)
 	sign_at(x,y-154,n[3],c)
+
+var pot := preload("res://crucible.gd").new()
+
+func interaction_hint()->String:
+	if node_here()==4 and flags&7==3: return "Печь • раздели расплав поровну"
+	for p in TRAPS:
+		if p[0]==row and p[2]==5 and absf(p[1]-bot.position.x)<210:
+			return "Фонтан • беги на зелёный"
+	return ""
+
+func geyser(p):
+	var x:int = p[1]
+	var y := floor_at(p[0])
+	var t := fposmod(beat+p[3],8)
+	var hot := extra_danger(p)
+	var c := RED if hot else MINT if t<6 else GOLD
+	alloy(x-39,y-8,78,23)
+	for side in [-1,1]:
+		alloy(x+side*32-6,y-23,12,22)
+		lamp(x+side*32-5,y-21,10,c)
+	box(x-20,y-8,40,9,FLOW)
+	glow(x,y-8,73,"ff72069f")
+	if hot:
+		var h := 135+sin(t*TAU)*14
+		glow(x,y-70,106,"ff571bba")
+		for i in 16:
+			var u := i/16.0
+			var w := 17-9*u
+			var a := x+sin(i*0.68-t*11)*4
+			box(a-w,y-9-h*u,w*2,11,"ff5314")
+			box(a-w/2,y-9-h*u,w,11,"ffde60")
+		for i in 24:
+			var u := fposmod(i*0.618+t*0.6,1)
+			box(x+sin(i*19)*u*55,y-h-46*u+163*u*u,3,5,"ffad2e")
+	elif t>=6:
+		for i in 14:
+			var u := fposmod(i*0.37+t,1)
+			box(x+sin(i*3)*17,y-10-24*u*(t-6),3,3,GOLD)
+	sign_at(x,y-177,"ВЫБРОС" if hot else "БЕГИ" if t<6 else "ОТОЙДИ",c,112)
+	box(x-48,y-159,96,5,INK)
+	box(x-48,y-159,96*(1-t/3 if hot else (8-t)/5),5,c)
+
+func touch(id,pos,down):
+	if task==4 and not stopped:
+		if down: pot.tap(self,pos-pot.origin(self))
+		return
+	super.touch(id,pos,down)
+
+func _input(e):
+	if task==4 and not stopped and e is InputEventKey:
+		if e.pressed and not e.echo:
+			if e.keycode==KEY_ESCAPE: back_requested()
+			elif e.keycode in [KEY_1,KEY_2,KEY_3]: pot.select(e.keycode-KEY_1)
+			elif e.keycode==KEY_ENTER and pot.casting>=1.6: activate_node()
+		return
+	super._input(e)
+
+func _physics_process(dt):
+	if task==4 and not stopped: pot.tick(dt)
+	super._physics_process(dt)
+
+func _draw():
+	if task==4 and not stopped: pot.draw(self)
+	else: super._draw()

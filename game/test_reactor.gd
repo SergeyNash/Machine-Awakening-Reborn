@@ -71,7 +71,7 @@ func go(x:int):
 			if p[2] in [4,6] and ahead>146 and ahead<159:
 				var phase := fposmod(r.beat+p[3],8)
 				if not r.safe_start(p) or phase> (4.05 if p[2]>=6 else 3.6): wait = true
-			if p[2]==0 and ahead>70 and ahead<85:
+			if (p[2]==0 or (r.world_id==3 and p[2]==5)) and ahead>70 and ahead<85:
 				var t := fposmod(r.beat+p[3],8)
 				if t<3.1 or t>5.4: wait = true
 			if p[2]==3 and ahead>28 and ahead<145 and r.extra_danger(p):
@@ -122,6 +122,22 @@ func use(x:int):
 	await go(x)
 	r.touch(7,r.controls()[2]-Vector2(101,0),true)
 	if r.world_id==2 and r.panel_id: await wire()
+	if r.world_id==3 and r.task==4:
+		var pot = r.pot
+		var offset = pot.origin(r)
+		for i in [0,1,1,2,2,0,1,2,0,1,1,2,2,0]:
+			r.touch(7,offset+pot.cup(i).get_center(),true)
+			if pot.flow>0:
+				for k in 30: await step()
+		if pot.fill!=[4,4,0] or r.flags&4:
+			quit(171)
+			return
+		for k in 105: await step()
+		r.touch(7,offset+pot.button(1).get_center(),true)
+		if not r.flags&4:
+			quit(172)
+			return
+		print("Casting OK")
 	if r.world_id==8 and x in [3930,3950] and (roundi(r.bot.position.x)!=x or r.magnetic()!=(x==3950)):
 		quit(108)
 		return

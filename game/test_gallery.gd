@@ -38,6 +38,18 @@ func run():
 	if r.combat.reserve!=2 or r.combat.shots.back().power!=3:
 		quit(147)
 		return
+	for expected in [1,0]:
+		r.combat.delay = 0
+		r.combat.fire(r)
+		if r.combat.reserve!=expected or r.combat.shots.back().power!=3:
+			quit(152)
+			return
+	r.combat.delay = 0
+	r.music.phase = 0.5
+	r.combat.fire(r)
+	if r.combat.shots.back().power!=1:
+		quit(153)
+		return
 	r.recover()
 	if r.spawn_point()!=r.bot.position or r.bot.position.y!=247:
 		quit(148)

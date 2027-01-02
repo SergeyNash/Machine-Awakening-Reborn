@@ -7,6 +7,7 @@ var shots := []
 var sparks := []
 var delay := 0.0
 var reserve := 0
+var piercing_tip := -1.0
 var chain := 0
 var clock := 0.0
 
@@ -32,7 +33,9 @@ func fire(r):
 	var beat:bool = r.music.cursor>=0 and minf(r.music.phase,1-r.music.phase)<0.20
 	chain = chain+1 if beat else 0
 	var power := 3 if chain==3 else (2 if beat else 1)
-	if chain==3: chain = 0
+	if chain==3:
+		chain = 0
+		if reserve==0 and piercing_tip<0: piercing_tip = 0
 	if reserve>0:
 		reserve -= 1
 		power = 3
@@ -49,6 +52,7 @@ func fire(r):
 
 func tick(r,dt:float)->bool:
 	clock += dt
+	if piercing_tip>=0: piercing_tip += dt
 	delay = maxf(0,delay-dt)
 	var b:Vector2 = r.bot.position
 	for s in sparks.duplicate():
@@ -157,7 +161,45 @@ func hud(r):
 	for d in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
 		r.draw_line(p+d*9,p+d*21,Color.WHITE,2)
 	r.draw_circle(p,4,Color("ffbd39"))
-	if r.bot.position.x<680 and units[0].hp>0:
+	if r.bot.position.x<680 and units[0].hp>0 and chain<2 and reserve==0:
 		r.centered(p.x-49,p.y-40,98,"ОГОНЬ",12,"ffdb82")
+	if reserve>0:
+		r.plate(Rect2(p.x-52,p.y-60,104,22),"190e2cef","ce85ff",5)
+		r.centered(p.x-52,p.y-44,104,"Пробой ×%d" % reserve,13,"f2d4ff")
+		r.draw_circle(p,32,Color("d686ff"),false,2)
+	elif chain==2:
+		r.centered(p.x-78,p.y-40,156,"В такт — пробой",12,"f4caff")
+	piercing_hud(r)
 	for j in reserve: r.draw_circle(p+Vector2(j*11-11,23),4,Color("eb90ff"))
 	for j in chain: r.draw_circle(p+Vector2(j*10-5,-26),3,Color.WHITE)
+
+func piercing_hud(r):
+	if r.music.diagnostics or r.second(): return
+	var g = r.gallery
+	var heading := ""
+	var age := 0.0
+	if g.claimed and g.pickup_age<4.5:
+		heading = "Кристалл заряжает 3 следующих выстрела"
+		age = g.pickup_age
+	elif not g.claimed and r.passed and r.bot.position.x<1000 and (g.elapsed<0 or r.bot.position.y<220):
+		heading = "Кристалл наверху даёт 3 пробивающих выстрела"
+		age = clock
+	elif piercing_tip>=0 and piercing_tip<3.5:
+		heading = "Три выстрела в такт подряд дают пробой"
+		age = piercing_tip
+	else: return
+	var x:float = roundf(r.get_viewport_rect().size.x/2)-234
+	r.plate(Rect2(x,43,468,49),"0c1026f5","bb79ed",7)
+	r.centered(x+5,63,352,heading,13,"e9baff")
+	r.centered(x+5,82,352,"Снаряд проходит сквозь врага и бьёт следующего",13,"ffffff")
+	# Show a single bolt passing through both targets, even on a quiet stretch.
+	var travel := clampf(fmod(age,1.8)/1.4,0,1)*96
+	for dx in [29,68]:
+		var p := Vector2(x+359+dx,68)
+		var hit := clampf((travel-dx)/12,0,1)
+		r.draw_circle(p,10,Color("ff8563",1-hit*0.8),false,2)
+		r.draw_circle(p,4,Color("ff8563",1-hit))
+		if hit>0 and hit<1: r.draw_circle(p,10+hit*7,Color(1,0.8,1,1-hit),false,2)
+	var head := Vector2(x+359+travel,68)
+	r.draw_line(head-Vector2(minf(travel,23),0),head,Color("df85ff"),4)
+	r.draw_circle(head,4,Color.WHITE)

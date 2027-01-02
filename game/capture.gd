@@ -48,6 +48,15 @@ func capture():
 	room.combat.units[0].hp = 0
 	room.terrain.update(room,room.bot.position,root.get_visible_rect().size)
 	await shot(room,"-gallery")
+	room.bot.position = Vector2(988,77)
+	room.scroll = 758
+	room.camera_y = -170
+	room.gallery.claimed = true
+	room.gallery.pickup_age = 0.81
+	room.combat.reserve = 3
+	await shot(room,"-piercing")
+	room.combat.reserve = 0
+	room.gallery.pickup_age = 10
 	room.camera_y = 0
 	for frame in [[3930,2,0.06,"press"],[9470,7,0.46,"rotor"],[11270,0,0.24,"beam"]]:
 		room.bot.position = Vector2(frame[0],247)

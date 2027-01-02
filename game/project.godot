@@ -3,7 +3,7 @@ config_version=5
 config/quit_on_go_back=false
 config/icon="res://icon.svg"
 config/name="Пробуждение машины"
-config/version="0.25.0"
+config/version="0.25.1"
 run/main_scene="res://campaign.tscn"
 [display]
 window/size/viewport_width=640

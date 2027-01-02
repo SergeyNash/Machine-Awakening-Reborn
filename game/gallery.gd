@@ -83,7 +83,6 @@ func paint(r):
 		r.draw_line(p+Vector2.UP*8,p+Vector2.DOWN*8,Color.WHITE,4)
 	elif pickup_age<1.6:
 		r.discharge(CELL,pickup_age,"e189ff")
-		r.centered(872,40,232,"3 пробивающих выстрела",14,"f9d5ff")
 
 # A slower layer of distant city lights behind the hall's structural bays.
 func background(r,s:Vector2,y0:float):
